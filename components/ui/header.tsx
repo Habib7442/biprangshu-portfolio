@@ -43,7 +43,7 @@ export function Header() {
           <span className="block font-heading text-lead-phone leading-subtitle lg:text-lead">
             {t("site.name")}
           </span>
-          <span className="type-small block text-muted">{t("site.tagline")}</span>
+          <span className="site-tagline type-small block">{t("site.tagline")}</span>
         </Link>
 
         <nav aria-label={t("nav.main")} className="hidden lg:block">
@@ -68,9 +68,11 @@ export function Header() {
           </ul>
         </nav>
 
-        <ButtonLink href="/book" variant="book">
-          {t("actions.book")}
-        </ButtonLink>
+        <span className="header-book">
+          <ButtonLink href="/book" variant="book">
+            {t("actions.book")}
+          </ButtonLink>
+        </span>
 
         <Disclosure
           className="lg:hidden"

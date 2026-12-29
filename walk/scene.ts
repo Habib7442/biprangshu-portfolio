@@ -9,18 +9,14 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
-  IcosahedronGeometry,
   InstancedMesh,
   type Material,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
-  RingGeometry,
   Scene,
-  ShadowMaterial,
   SRGBColorSpace,
   WebGLRenderer,
 } from "three";
@@ -30,24 +26,25 @@ import {
   compassShapes,
   frontDoorLeaf,
   houseShapes,
+  ringShapes,
   livingTiles,
-  type Point,
+  type Shape,
 } from "@/lib/house/drawing";
-import { furniture, heights, type Rect } from "@/lib/house/plan";
+import { furniture, heights, rooms, type Rect } from "@/lib/house/plan";
 import type { Level } from "./levels";
-import { edges, flatGeometry, readPalette, type Palette } from "./flat";
+import { flatGeometry, readPalette, type Palette } from "./flat";
 import { cameraCurve, cameraSwing, clamp01, mix, radians, settle, smooth } from "./math";
 import {
   caps,
   fromDoor,
-  furnitureContacts,
   parts as allParts,
   shutters,
-  wallContacts,
-  type Contact,
   type PartShape,
 } from "./parts";
+import { createShading } from "./shade";
+import { bush, roundedBox } from "./shapes";
 import { lens, sun as sunPath, timing, type CameraPlan } from "./shots";
+import { createStoredSun, softShading } from "./stored";
 
 export type Layout = {
   /** The stage, in CSS pixels. */
@@ -60,57 +57,26 @@ export type Layout = {
   camera: CameraPlan;
 };
 
+/** Half the width the house takes in the last view, in metres. */
+const halfAcross = 6.95;
+
 export type CameraReport = { height: number; swing: number; distance: number; scale: number };
 
 // Light, in linear values. Sky and sun together make a sunlit floor exactly its own colour.
-const skyInShade = [0.48, 0.53, 0.65] as const;
+// Without the sun a colour keeps this much, more of the blue than of the red.
+const skyInShade = [0.455, 0.505, 0.61] as const;
 const groundBefore = 0.5;
-const groundAfter = [0.32, 0.36, 0.45] as const;
+const groundAfter = [0.375, 0.41, 0.485] as const;
 const channels = ["r", "g", "b"] as const;
 
-const slats = 6;
+/** Each panel: a thin back, four frame pieces, then the slats. */
+const slats = 8;
+const panelPieces = 5 + slats;
 
 /** A unit box, cylinder or plane that stands on y = 0, so scaling it makes it rise. */
 function standing<T extends BufferGeometry>(geometry: T): T {
   geometry.translate(0, 0.5, 0);
   return geometry;
-}
-
-/** A soft dark edge along outlines, where paper pieces meet the floor. */
-function contactShadow(contacts: Contact[], reach: number, strength: number, colour: Color) {
-  const positions: number[] = [];
-  const colours: number[] = [];
-  const push = ([x, z]: Point, alpha: number) => {
-    positions.push(x, 0.012, z);
-    colours.push(colour.r, colour.g, colour.b, alpha);
-  };
-  for (const { line, side } of contacts) {
-    // The outlines run clockwise on the plan, so their left edge is the inner one.
-    const [inside, outside] = edges(line, reach * 2, true);
-    const far = side === "in" ? inside : outside;
-    line.forEach((point, i) => {
-      const next = (i + 1) % line.length;
-      push(point, strength);
-      push(far[next], 0);
-      push(far[i], 0);
-      push(point, strength);
-      push(line[next], strength);
-      push(far[next], 0);
-    });
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
-  geometry.setAttribute("color", new BufferAttribute(new Float32Array(colours), 4));
-  const material = new MeshBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    side: 2,
-  });
-  const mesh = new Mesh(geometry, material);
-  mesh.renderOrder = 1;
-  return { mesh, material };
 }
 
 function letterTexture(letters: string[], fontFamily: string, colour: Color) {
@@ -161,23 +127,44 @@ function overlaps(a: Rect, b: Rect) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.z < b.z + b.d && b.z < a.z + a.d;
 }
 
-/** Tiles in open floor. The ones under furniture stay flat, so its drawing isn't hidden. */
+/** The red tiles. The ones under furniture stay flat, or they would come up through its drawing. */
 function buildTiles() {
-  const { x, z, w, d, columns, rows } = livingTiles;
-  const cell = { w: w / columns, d: d / rows };
+  const { x, z, w, d, size } = livingTiles;
   const covered: Rect[] = [...furniture, frontDoorLeaf];
-  const tiles: { x: number; z: number; start: number }[] = [];
-  for (let i = 0; i < columns; i++) {
-    for (let j = 0; j < rows; j++) {
-      const rect = { x: x + i * cell.w, z: z + j * cell.d, w: cell.w, d: cell.d };
-      if (covered.some((other) => overlaps(rect, other))) continue;
-      const middle = { x: rect.x + cell.w / 2, z: rect.z + cell.d / 2 };
-      const { from, spread } = timing.tiles;
-      tiles.push({ ...middle, start: from + fromDoor(middle.x, middle.z) * 1.3 * spread });
+  const tiles: (Rect & { start: number; lift: number })[] = [];
+  for (let i = 0; i * size < w - 0.01; i++) {
+    for (let j = 0; j * size < d - 0.01; j++) {
+      const left = x + i * size;
+      const top = z + j * size;
+      const rect = { x: left, z: top, w: Math.min(size, x + w - left), d: Math.min(size, z + d - top) };
+      const { from, spread, lift } = timing.tiles;
+      const start = from + fromDoor(left + rect.w / 2, top + rect.d / 2) * 1.3 * spread;
+      tiles.push({ ...rect, start, lift: covered.some((other) => overlaps(rect, other)) ? 0 : lift });
     }
   }
-  return { tiles, size: { w: cell.w - 0.03, d: cell.d - 0.03 } };
+  return tiles;
 }
+
+/** The other floors turn from drawing paper into pale blue tiles. */
+const blueFloors = rooms
+  .filter((room) => room.id !== "living")
+  .flatMap((room) => room.floors)
+  .map(
+    (floor, i): Shape => ({
+      id: `blue-${i}`,
+      lines: [
+        [
+          [floor.x, floor.z],
+          [floor.x + floor.w, floor.z],
+          [floor.x + floor.w, floor.z + floor.d],
+          [floor.x, floor.z + floor.d],
+        ],
+      ],
+      closed: true,
+      fill: "wall",
+      layer: "base",
+    }),
+  );
 
 /**
  * Lets the browser answer a tap or a scroll before the next piece of work.
@@ -215,27 +202,48 @@ export async function createScene(
     trash.push(thing);
     return thing;
   };
-  const paint = (options: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) =>
-    keep(new MeshLambertMaterial(options));
+  await pause();
+  const soft = keep(softShading());
+  const storedSun = createStoredSun();
+  keep(storedSun.texture);
+  const shading = createShading(soft, storedSun.texture);
+  const paint = (...options: Parameters<typeof shading.lambert>) => keep(shading.lambert(...options));
 
   // The flat drawing: the same shapes as the SVG, in the same order.
-  const flatMaterial = paint({ vertexColors: true, depthWrite: false });
-  const addFlat = (parent: Scene | Group, geometry: BufferGeometry, order: number) => {
-    const mesh = new Mesh(keep(geometry), flatMaterial);
+  // All of it is "transparent", or three.js would draw it in its own order and not in ours.
+  const flat = () => paint({ vertexColors: true, depthWrite: false, transparent: true });
+  const baseMaterial = flat();
+  const discMaterial = flat();
+  const ringMaterial = flat();
+  const lineMaterial = flat();
+  const addFlat = (
+    parent: Scene | Group,
+    geometry: BufferGeometry,
+    material: Material,
+    order: number,
+  ) => {
+    const mesh = new Mesh(keep(geometry), material);
     mesh.receiveShadow = true;
     mesh.renderOrder = order;
     parent.add(mesh);
   };
-  addFlat(scene, flatGeometry(compassShapes, palette, 0), -10);
+  addFlat(scene, flatGeometry(compassShapes, palette, 0), discMaterial, -11);
+  addFlat(scene, flatGeometry(ringShapes(), palette, 0), ringMaterial, -8);
   await pause();
-  addFlat(house, flatGeometry(houseShapes.filter((s) => s.layer === "base"), palette, 0), -7);
+  addFlat(house, flatGeometry(houseShapes.filter((s) => s.layer === "base" && s.id !== "step"), palette, 0), baseMaterial, -7);
   await pause();
   // The walls' own caps lie on the floor until they rise. The hairline round a window
   // opening only closes gaps in the SVG. Both would flicker at the foot of a 3D wall.
   const top = houseShapes
-    .filter((shape) => shape.layer === "top" && !/^(wall|window)-/.test(shape.id))
+    .filter((shape) => (shape.layer === "top" || shape.id === "step") && !/^(wall|window|arrow)/.test(shape.id))
     .map((shape) => (shape.id.startsWith("opening-") ? { ...shape, stroke: undefined } : shape));
-  addFlat(house, flatGeometry(top, palette, 0.008), -5);
+  addFlat(house, flatGeometry(top, palette, 0.008), lineMaterial, -5);
+  const floorMaterial = keep(
+    shading.lambert({ vertexColors: true, depthWrite: false, transparent: true }, "tiles"),
+  );
+  addFlat(house, flatGeometry(blueFloors, palette, 0), floorMaterial, -6);
+  const arrow = houseShapes.filter((shape) => shape.id === "arrow");
+  addFlat(house, flatGeometry(arrow, palette, 0), discMaterial, -8);
 
   await pause();
   // Compass letters and the marigold circle, which stay with the world.
@@ -258,22 +266,16 @@ export async function createScene(
   scene.add(chip, letterMesh);
 
   // The page shows through the canvas. Only shadows are drawn on the ground itself.
-  const groundMaterial = keep(new ShadowMaterial({ color: palette.neel, opacity: 0 }));
-  const ground = new Mesh(keep(new RingGeometry(compass.disc, 40, 96)), groundMaterial);
+  const groundMaterial = keep(
+    shading.ground(palette.neel.clone().lerp(palette["model-ground"], 0.24)),
+  );
+  const ground = new Mesh(keep(new CircleGeometry(60, 48)), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
-  ground.renderOrder = -11;
+  ground.renderOrder = -12;
   scene.add(ground);
 
   await pause();
-  const wallContact = contactShadow(wallContacts, 0.5, 0.2, palette["neel-deep"]);
-  const furnitureContact = contactShadow(furnitureContacts, 0.2, 0.32, palette["neel-deep"]);
-  for (const { mesh, material } of [wallContact, furnitureContact]) {
-    keep(mesh.geometry);
-    keep(material);
-    house.add(mesh);
-  }
-
   await pause();
   const solid = paint();
   const instances = (geometry: BufferGeometry, count: number, material: Material = solid) => {
@@ -310,11 +312,13 @@ export async function createScene(
   const shapeGeometry: Record<PartShape, () => BufferGeometry> = {
     box: () => standing(new BoxGeometry(1, 1, 1)),
     cylinder: () => standing(new CylinderGeometry(0.5, 0.5, 1, 28)),
-    ball: () => standing(new IcosahedronGeometry(0.5, 1)),
+    rounded: roundedBox,
+    bush,
   };
-  const solids = (["box", "cylinder", "ball"] as const).map((shape) => {
+  const solids = (["box", "rounded", "cylinder", "bush"] as const).map((shape) => {
     const list = allParts.filter((part) => part.shape === shape);
-    const mesh = instances(shapeGeometry[shape](), list.length);
+    const material = shape === "rounded" ? paint({}, "rounded") : solid;
+    const mesh = instances(shapeGeometry[shape](), list.length, material);
     list.forEach((part, i) => mesh.setColorAt(i, palette[part.colour]));
     return { list, mesh };
   });
@@ -326,44 +330,46 @@ export async function createScene(
   caps.forEach((cap, i) => capMesh.setColorAt(i, palette[cap.colour]));
 
   await pause();
-  const { tiles, size: tileSize } = buildTiles();
+  const tiles = buildTiles();
   const tileMesh = instances(
     standing(new BoxGeometry(1, 1, 1)),
     tiles.length,
-    paint({ color: palette.floor }),
+    paint({ color: palette.floor }, "tiles"),
   );
   tileMesh.renderOrder = -6;
 
   const shutterMesh = instances(
     standing(new BoxGeometry(1, 1, 1)),
-    shutters.length * (slats + 1),
+    shutters.length * panelPieces,
     // A little light of their own, or the green turns black on the shaded side.
-    paint({ emissive: palette.shutter, emissiveIntensity: 0.3 }),
+    paint({ emissive: palette.shutter, emissiveIntensity: 0.22 }),
   );
   // Thin slats are finer than the shadow map, which would only make them blotchy.
   shutterMesh.receiveShadow = false;
   for (let i = 0; i < shutterMesh.count; i++) {
-    shutterMesh.setColorAt(i, palette[i % (slats + 1) === 0 ? "neel-deep" : "shutter"]);
+    shutterMesh.setColorAt(i, palette[i % panelPieces === 0 ? "gap" : "shutter"]);
   }
 
   const sky = new HemisphereLight(0xffffff, 0xffffff, Math.PI);
   const sunLight = new DirectionalLight(0xffffff, Math.PI);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
-  sunLight.shadow.radius = 5;
-  sunLight.shadow.normalBias = 0.04;
-  sunLight.shadow.bias = -0.0005;
-  Object.assign(sunLight.shadow.camera, { left: -11, right: 11, top: 10, bottom: -8, near: 5, far: 60 });
+  sunLight.shadow.radius = 4;
+  sunLight.shadow.normalBias = 0.03;
+  sunLight.shadow.bias = -0.0009;
+  Object.assign(sunLight.shadow.camera, { left: -9, right: 9, top: 7, bottom: -6, near: 10, far: 55 });
   scene.add(sky, sunLight, sunLight.target);
 
   let level = firstLevel;
   let layout: Layout | null = null;
   let curves = { height: (at: number) => at, swing: (at: number) => at, frame: (at: number) => at };
   let shadowKey = "";
+  let storedFor = NaN;
   const report: CameraReport = { height: 90, swing: 0, distance: 0, scale: 0 };
 
   function setPixelRatio(limit: number) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, limit));
+    // Ordinary screens draw more points than they show, which makes the edges crisp.
+    renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 1.5), limit));
   }
 
   function applyLevel() {
@@ -371,11 +377,12 @@ export async function createScene(
     renderer.shadowMap.enabled = shadows;
     sunLight.castShadow = shadows;
     setPixelRatio(shadows ? 1.75 : 1.25);
-    // The light level has no shadow map, so its soft edges carry more of the depth.
+    // Without a shadow map, shade.ts reads the stored shadow instead.
     solids.forEach(({ mesh }) => ((mesh.material as Material).needsUpdate = true));
-    flatMaterial.needsUpdate = true;
+    for (const material of [baseMaterial, discMaterial, ringMaterial, lineMaterial, floorMaterial]) {
+      material.needsUpdate = true;
+    }
     groundMaterial.needsUpdate = true;
-    ground.visible = shadows;
     shadowKey = "";
   }
   applyLevel();
@@ -398,6 +405,17 @@ export async function createScene(
     };
     renderer.setSize(next.width, next.height, false);
     camera.aspect = next.width / next.height;
+    // Shade on the ground fades out before it would be cut off by the plain header.
+    const ratio = renderer.getPixelRatio();
+    shading.uniforms.topEdge.value.set((next.height - next.free.y) * ratio, 110 * ratio);
+  }
+
+  /** Where the house's left edge ends up on the stage, in CSS pixels. */
+  function houseLeft() {
+    if (!layout) return 0;
+    const { free, camera: plan } = layout;
+    const scale = Math.min(free.width / plan.fit.across, free.height / plan.fit.down);
+    return free.x + free.width * plan.place.x - halfAcross * scale;
   }
 
   function moveCamera(at: number, doorAngle: number, view: Layout) {
@@ -409,7 +427,7 @@ export async function createScene(
     const y = mix(flat.y, free.y + free.height * plan.place.y, frame);
 
     const height = curves.height(at);
-    const swing = curves.swing(at) * cameraSwing(doorAngle, plan.besideDoor);
+    const swing = curves.swing(at) * cameraSwing(doorAngle, plan.besideDoor, sunPath.high.bearing);
     const distance = view.height / 2 / Math.tan(radians(lens / 2)) / scale;
     const [h, s] = [radians(height), radians(swing)];
     camera.position.set(
@@ -463,18 +481,20 @@ export async function createScene(
         cap.x + cap.w / 2,
         heights.wall * up + 0.012,
         cap.z + cap.d / 2,
-        cap.shrinks && cap.w < cap.d ? cap.w * wide : cap.w * Math.sign(wide),
+        // A hair wider than the wall once it is up, or a white line shows along the edge.
+        cap.shrinks && cap.w < cap.d ? cap.w * wide : cap.w * Math.sign(wide) + 0.016 * up,
         1,
-        cap.shrinks && cap.d < cap.w ? cap.d * wide : cap.d * Math.sign(wide),
+        cap.shrinks && cap.d < cap.w ? cap.d * wide : cap.d * Math.sign(wide) + 0.016 * up,
       );
     });
     capMesh.instanceMatrix.needsUpdate = true;
 
     tiles.forEach((tile, i) => {
       const t = clamp01((at - tile.start) / timing.tiles.each);
-      const lift = Math.sin(Math.PI * t) ** 2 * timing.tiles.lift;
+      const lift = Math.sin(Math.PI * t) ** 2 * tile.lift;
       const on = t > 0 ? 1 : 0;
-      place(tileMesh, i, tile.x, lift - 0.034, tile.z, tileSize.w * on, 0.04, tileSize.d * on);
+      const [x, z] = [tile.x + tile.w / 2, tile.z + tile.d / 2];
+      place(tileMesh, i, x, lift - 0.036, z, tile.w * on, 0.04, tile.d * on);
     });
     tileMesh.instanceMatrix.needsUpdate = true;
 
@@ -493,31 +513,62 @@ export async function createScene(
       const dir = { x: along.x * cos + outward.x * sin, z: along.z * cos + outward.z * sin };
       const face = { x: outward.x * cos - along.x * sin, z: outward.z * cos - along.z * sin };
       // A mirrored box would show its inside, so turn it back when needed.
-      const flip = dir.z * face.x - dir.x * face.z > 0 ? 1 : -1;
+      const flip = dir.x * face.z - dir.z * face.x > 0 ? 1 : -1;
+      // Closed panels sit a little inside the wall, so its edge throws a shadow on them.
+      const inset = -0.16 * closed;
+      const shown = up > 0.02 ? 1 : 0;
+      const edge = 0.075;
+      const width = shutter.width - 0.012;
 
-      for (let i = 0; i <= slats; i++) {
-        const o = (index * (slats + 1) + i) * 16;
-        const back = i === 0;
-        const wide = (shutter.width - (back ? 0.01 : 0.1)) * (up > 0.02 ? 1 : 0);
-        const thick = (back ? 0.045 : 0.075) * smooth(up, 0.02, 0.3);
-        const step = tall / slats;
-        const y = heights.sill + (back ? 0 : (i - 1) * step + step * 0.16);
-        m[o] = dir.x * wide * flip;
-        m[o + 2] = dir.z * wide * flip;
-        m[o + 5] = Math.max((back ? tall : step * 0.7) * up, 0.0001);
-        m[o + 8] = face.x * thick;
-        m[o + 10] = face.z * thick;
-        m[o + 12] = shutter.x + (dir.x * shutter.width) / 2 + (face.x * thick) / 2;
-        m[o + 13] = y * up;
-        m[o + 14] = shutter.z + (dir.z * shutter.width) / 2 + (face.z * thick) / 2;
+      /** "from" and "wide" run along the panel; "low" and "high" up it. */
+      const piece = (
+        i: number,
+        from: number,
+        wide: number,
+        low: number,
+        high: number,
+        thick: number,
+        tilt = 0,
+        /** Where its middle sits between the panel's two faces. */
+        centre = 0.045,
+      ) => {
+        const o = (index * panelPieces + i) * 16;
+        const middle = from + wide / 2;
+        const depth = thick * smooth(up, 0.02, 0.3);
+        m[o] = dir.x * wide * shown * flip;
+        m[o + 2] = dir.z * wide * shown * flip;
+        // A tilted slat leans back, so its face looks up and out and catches the light.
+        const [lean, stand] = [Math.sin(tilt), Math.cos(tilt)];
+        const long = Math.max((high - low) * up, 0.0001);
+        m[o + 4] = -face.x * lean * long;
+        m[o + 5] = stand * long;
+        m[o + 6] = -face.z * lean * long;
+        m[o + 8] = face.x * stand * depth;
+        m[o + 9] = lean * depth;
+        m[o + 10] = face.z * stand * depth;
+        const out = centre + (lean * long) / 2;
+        m[o + 12] = shutter.x + dir.x * middle + face.x * out + outward.x * inset;
+        m[o + 13] = (heights.sill + low) * up;
+        m[o + 14] = shutter.z + dir.z * middle + face.z * out + outward.z * inset;
         m[o + 15] = 1;
+      };
+
+      piece(0, 0.01, width - 0.02, 0.01, tall - 0.01, 0.012);
+      piece(1, 0.006, edge, 0, tall, 0.09);
+      piece(2, width - edge, edge, 0, tall, 0.09);
+      piece(3, edge, width - edge * 2, 0, edge, 0.09);
+      piece(4, edge, width - edge * 2, tall - edge, tall, 0.09);
+      const step = (tall - edge * 2) / slats;
+      for (let i = 0; i < slats; i++) {
+        const low = edge + i * step + step * 0.12;
+        piece(5 + i, edge, width - edge * 2, low, low + step * 0.78, 0.03, 0.6);
       }
     });
     shutterMesh.instanceMatrix.needsUpdate = true;
   }
 
   function moveLight(at: number) {
-    const amount = 0.2 * smooth(at, 0.18, 0.4) + 0.8 * smooth(at, timing.sun.from, timing.sun.to);
+    const amount = 0.35 * smooth(at, 0.18, 0.4) + 0.65 * smooth(at, timing.sun.from, timing.sun.to);
     const climb = smooth(at, 0.35, 0.92);
     const height = radians(mix(sunPath.low.height, sunPath.high.height, climb));
     const bearing = radians(mix(sunPath.low.bearing, sunPath.high.bearing, climb));
@@ -526,23 +577,43 @@ export async function createScene(
       Math.sin(height) * 30,
       -Math.cos(bearing) * Math.cos(height) * 30,
     );
-    const full = Math.sin(radians(sunPath.high.height));
+    // The sum below holds for the sun at any height.
+    const full = Math.sin(height);
     channels.forEach((channel, i) => {
       const shade = mix(1, skyInShade[i], amount);
       sky.color[channel] = shade;
       sky.groundColor[channel] = mix(groundBefore, groundAfter[i], amount);
       sunLight.color[channel] = (1 - shade) / full;
     });
-    groundMaterial.opacity = 0.3 * amount;
-    const depth = level === "full" ? 1 : 1.8;
-    wallContact.material.opacity = smooth(at, 0.25, 0.55) * depth;
-    furnitureContact.material.opacity = smooth(at, 0.6, 0.8) * depth;
+    groundMaterial.opacity = 0.64 * amount;
+
+    const { softWalls, softFurniture, linesFade, floors } = timing;
+    const { uniforms } = shading;
+    uniforms.sunRise.value = Math.sin(height);
+    uniforms.acrossSun.value.set(Math.cos(bearing), Math.sin(bearing));
+    uniforms.bands.value = 0.55 * smooth(at, timing.sun.from, timing.sun.to);
+    uniforms.softAmount.value.set(
+      smooth(at, softWalls.from, softWalls.to),
+      smooth(at, softFurniture.from, softFurniture.to),
+    );
+    uniforms.tileLines.value = smooth(at, floors.from, floors.to);
+    lineMaterial.opacity = 1 - smooth(at, linesFade.from, linesFade.to);
+    lineMaterial.visible = lineMaterial.opacity > 0;
+    floorMaterial.opacity = smooth(at, floors.from, floors.to);
+    floorMaterial.visible = floorMaterial.opacity > 0;
+    uniforms.storedSunAmount.value = level === "full" ? 0 : smooth(at, 0.5, 0.75);
   }
 
   function moveLetters(at: number, chosen: Direction) {
-    const shown = smooth(at, timing.lettersSwap.from, timing.lettersSwap.to);
+    const { discFade, ringShow, lettersSwap } = timing;
+    const disc = 1 - smooth(at, discFade.from, discFade.to);
+    discMaterial.opacity = disc;
+    discMaterial.visible = disc > 0;
+    ringMaterial.opacity = 0.82 * smooth(at, ringShow.from, ringShow.to);
+    ringMaterial.visible = ringMaterial.opacity > 0;
+    const shown = smooth(at, lettersSwap.from, lettersSwap.to) * disc;
     letterMaterial.opacity = shown;
-    (chip.material as MeshLambertMaterial).opacity = shown;
+    chip.material.opacity = shown;
     letterMesh.visible = chip.visible = shown > 0;
     const a = radians(directionAngle(chosen));
     chip.position.x = Math.sin(a) * compass.letters;
@@ -552,6 +623,7 @@ export async function createScene(
   return {
     report,
     renderer,
+    houseLeft,
     resize,
     setLevel(next: Level) {
       level = next;
@@ -566,6 +638,12 @@ export async function createScene(
     draw(at: number, doorAngle: number, chosen: Direction) {
       if (!layout) return;
       house.rotation.y = -radians(doorAngle);
+      house.updateMatrixWorld();
+      shading.uniforms.toHouse.value.copy(house.matrixWorld).invert();
+      if (level === "light" && storedFor !== directionAngle(chosen)) {
+        storedFor = directionAngle(chosen);
+        storedSun.update(sunPath.high.bearing - storedFor, sunPath.high.height);
+      }
       moveCamera(at, doorAngle, layout);
       moveParts(at);
       moveLight(at);

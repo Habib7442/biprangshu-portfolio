@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { directionAngle, directions } from "@/lib/house/direction";
-import { cameraCurve, cameraSwing, doorEndsLeft, settle } from "@/walk/math";
-import { cameras } from "@/walk/shots";
+import { cameraCurve, cameraSwing, settle } from "@/walk/math";
+import { cameras, sun } from "@/walk/shots";
 
 const plans = Object.entries(cameras);
 
@@ -9,12 +9,11 @@ describe("camera", () => {
   it.each(plans)("ends beside the front door for every direction (%s)", (_, plan) => {
     for (const direction of directions) {
       const door = directionAngle(direction);
-      const swing = cameraSwing(door, plan.besideDoor);
+      const swing = cameraSwing(door, plan.besideDoor, sun.high.bearing);
       // 0 means the door points straight at the camera.
       const fromCamera = ((((door - 180 + swing) % 360) + 540) % 360) - 180;
       expect(Math.abs(fromCamera)).toBeCloseTo(plan.besideDoor);
-      expect(doorEndsLeft(door, plan.besideDoor)).toBe(fromCamera > 0);
-      expect(Math.abs(swing)).toBeLessThanOrEqual(180 - plan.besideDoor);
+      expect(Math.abs(swing)).toBeLessThanOrEqual(180);
     }
   });
 

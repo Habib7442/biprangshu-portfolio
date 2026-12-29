@@ -50,19 +50,16 @@ export function cameraCurve(keys: CameraKey[], channel: Channel) {
   };
 }
 
+const around = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
+
 /**
  * How far the camera swings round, in degrees, to end beside the front door.
- * 0 looks north. It takes the shorter way, so it never turns further than it must.
+ * 0 looks north. Of the two sides of the door it takes the one where the sun comes
+ * in from the side, about 60 degrees off: some walls are lit and the shadows show.
  */
-export function cameraSwing(doorAngle: number, besideDoor: number) {
+export function cameraSwing(doorAngle: number, besideDoor: number, sunBearing: number) {
   const facing = 180 - doorAngle;
-  const options = [facing - besideDoor, facing + besideDoor].map(
-    (angle) => ((((angle + 180) % 360) + 360) % 360) - 180,
-  );
-  return Math.abs(options[0]) <= Math.abs(options[1]) + 0.001 ? options[0] : options[1];
-}
-
-/** Whether the front door ends up on the left of the picture after that swing. */
-export function doorEndsLeft(doorAngle: number, besideDoor: number) {
-  return Math.sin(radians(doorAngle - 180 + cameraSwing(doorAngle, besideDoor))) > 0;
+  const [first, second] = [facing - besideDoor, facing + besideDoor].map(around);
+  const offSun = (swing: number) => Math.abs(Math.abs(around(180 - swing - sunBearing)) - 60);
+  return offSun(first) <= offSun(second) ? first : second;
 }

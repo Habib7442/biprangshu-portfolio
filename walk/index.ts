@@ -2,7 +2,7 @@ import { getChosenDirection, onDirectionChange } from "@/lib/house/chosen-direct
 import { defaultDirection, directionAngle, shortTurn } from "@/lib/house/direction";
 import { compass } from "@/lib/house/drawing";
 import { createSpeedCheck, firstLevel, type Level } from "./levels";
-import { clamp01, doorEndsLeft, smooth } from "./math";
+import { clamp01, smooth } from "./math";
 import { createScene, pause, type Layout, type WalkScene } from "./scene";
 import { cameras, easeRate, timing, turnSeconds, walkLength } from "./shots";
 
@@ -44,7 +44,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   const texts = [...section.querySelectorAll<HTMLElement>("[data-walk-fade]")];
   const question = texts.find((element) => element.dataset.walkFade !== "early")!;
   const header = document.querySelector<HTMLElement>(".site-header")!;
-  const phoneBar = document.querySelector<HTMLElement>("nav.phone-bar-space");
+  const phoneBar = document.querySelector<HTMLElement>("nav.phone-bar");
   const page = document.documentElement;
 
   const letters = [...letterButtons.querySelectorAll("button")].map((b) => b.textContent!.trim());
@@ -126,8 +126,9 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
       camera: cameras[phone ? "phone" : "desktop"],
     };
     scene.resize(layout);
+    // On desktop the closing text stands in the open ground beside the house, never on it.
+    page.style.setProperty("--walk-panel-room", `${Math.round(scene.houseLeft())}px`);
     // Its place without our own shift, which would otherwise be measured too.
-    placePanel();
     title.style.transform = "";
     titleTravel = title.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom + 24;
   }
@@ -141,7 +142,19 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     element.style.visibility = amount === 0 ? "hidden" : "";
   }
 
+  let groundSet = -1;
+  /** The page's own blue is the ground, so the header and the edges never show a seam. */
+  function setGround() {
+    const amount = Math.round(smooth(at, timing.ground.from, timing.ground.to) * 100);
+    if (amount === groundSet) return;
+    groundSet = amount;
+    page.style.setProperty("--walk-ground", `${amount}%`);
+  }
+
   function movePage() {
+    setGround();
+    // The phone bar takes over once the main button has faded.
+    page.toggleAttribute("data-main-faded", phone && y > 60);
     const { buttonsFade, lettersSwap } = timing;
     const titleMove = timing.titleMove[phone ? "phone" : "desktop"];
     title.style.transform = `translateY(${-titleTravel * smooth(at, titleMove.from, titleMove.to)}px)`;
@@ -154,13 +167,6 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     // On phones it would cover a letter, so it takes over when the letters go.
     const skipIn = phone ? smooth(at, lettersSwap.from, lettersSwap.to) : smooth(y, 8, 50);
     fade(skip, skipIn * (1 - smooth(at, 0.72, 0.8)));
-  }
-
-  /** The closing text stands on the side away from the door and its marked letter. */
-  function placePanel() {
-    const { besideDoor } = cameras[phone ? "phone" : "desktop"];
-    const door = directionAngle(getChosenDirection() ?? defaultDirection);
-    section.dataset.walkPanel = doorEndsLeft(door, besideDoor) ? "right" : "left";
   }
 
   function draw() {
@@ -215,7 +221,6 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   const stopListening = onDirectionChange(() => {
     turn = { from: angle, to: shortTurn(angle, getChosenDirection()!), began: performance.now() };
-    placePanel();
     wake();
   });
 
@@ -248,9 +253,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   }
 
   function removeStage() {
+    page.style.removeProperty("--walk-ground");
+    page.removeAttribute("data-main-faded");
     window.removeEventListener("scroll", backToTop);
     delete page.dataset.walk;
-    delete section.dataset.walkPanel;
     section.style.height = "";
     stage.style.top = "";
   }

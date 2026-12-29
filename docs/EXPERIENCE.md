@@ -43,13 +43,14 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **Camera:** directly above, long lens so it looks flat.
 
 ### Shot 2: The plan stands up (10 to 100%)
+- **10 to 45%:** the disc, letters, ticks, marigold circle and arrow fade away (gone by 40%) and the house stands on plain blue ground, a little deeper than the page. Only a thin white ring with four pointed marks stays.
 - **10 to 25%:** the camera begins to tip. The buttons fade before the house reaches them. **The H1 moves up and passes behind the house and the disc.** It is normal HTML under a see-through canvas. On phones it holds its place under the header first, and the house rises in front of it.
 - **20 to 60%:** walls rise in a wave that starts at the front door and crosses the house. They settle softly, with no bounce.
-- **35 to 65%:** the red tiles lift slightly and settle in a ripple from the door. The green shutters swing into place.
-- **55 to 80%:** furniture rises, small pieces last. The morning sun comes in from the east with long soft shadows.
+- **35 to 65%:** the red tiles lift slightly and settle in a ripple from the door. The green shutters swing into place. The drawing's lines fade as the furniture replaces them.
+- **55 to 80%:** furniture rises, small pieces last. Two steps, two pots and a planter stand outside the door. The morning sun comes in low from the east-north-east with long soft shadows.
 - **80 to 100%:** the camera glides to a low three-quarter view and slows down.
-- **Camera:** it swings round, the shorter way, so the front door is in view for all 8 directions. The disc and its letters swing with the picture and stay true, and the sun stays in the east.
-- **Text:** one sentence on what he does, on a white panel that scrolls in at the end. It stands on the side away from the door, so it never covers the marked direction. On the still page the same sentence is a white band under the hero.
+- **Camera:** it swings round so the front door is in view for all 8 directions. Of the two sides of the door it takes the one where the sun comes in from the side, so some walls are lit and the shadows show. The ring swings with the picture and the sun stays in the east. On desktop the house ends in the right 60 to 65% of the screen, seen from 36 degrees through a long lens. On phones the whole house fits with a small margin.
+- **Text:** one sentence on what he does, on a white panel that scrolls in at the end. On desktop it stands in the open ground on the left, half way up, and never touches the house. On phones it sits just above the bottom bar. On the still page the same sentence is a white band under the hero.
 - **This is the moment people remember.** Give it the most tuning time.
 
 ### Shot 3: Meet Biprangshu (desktop 1.6, phone 1.3)
@@ -106,16 +107,22 @@ Everything sits in one group that turns with the chosen direction, including the
 
 - Flat colours from `DESIGN.md`. Matte. No photo textures except the portrait, no reflections, no glow, no blur, no film grain.
 - Three lights: soft light from the sky, one sun, and the marigold windows at dusk (coloured surfaces, not real lights).
-- The sun starts low in the east in shot 2, is high by shot 4 and is gone in shot 6.
-- Full level: one shadow map from the sun, redrawn only when the house, walls or sun move. Light level: soft dark shapes under objects instead.
-- The ground meets the page background in the same colour, so there is no visible edge.
+- The sun is low in the east-north-east in shot 2, 27 degrees up at its end. It is high by shot 4 and gone in shot 6.
+- `docs/reference/hero-look.png` is the target for light, shadow and contrast. It is never shown on the site.
+- White walls are a warm white, never pure white. A floor in full sun is exactly its token colour. Shade is bluish: deeper blue on the ground, deeper red on the red floor, never grey.
+- No tone mapping, because it would shift the token colours.
+- Soft shading in corners, at the foot of walls and under furniture is worked out once from the plan (`walk/stored.ts`) and read as a small picture. Both levels have it.
+- Full level: one shadow map from the sun, redrawn only when the house, walls or sun move. Light level: the sun's shadow on the floor and ground is worked out once for each direction and stored, so weaker phones keep the look.
+- Soft bands of shade lie across the open ground, along the sun. They fade out below the header.
+- The ground is the page itself: the 3D draws only what darkens it, so there is no visible edge. The header takes the same colour.
+- If something has to go to stay inside the limits, remove small objects, never the light or the shading.
 
 ## 6. Three levels
 
 | Level | Who gets it | What they see |
 |---|---|---|
 | **Full** | Desktops and recent phones | Everything above |
-| **Light** | Weaker phones | Same shots, no shadow map, fewer trees and no small furniture, lower sharpness |
+| **Light** | Weaker phones | Same shots, stored sun shadow instead of a shadow map, fewer trees and no small furniture, lower sharpness |
 | **Still** | Reduce Motion on, data saver on, no WebGL, very little memory, the 3D file fails to load, or `cinematic_home` off | The designed 2D page: the turning compass drawing, shuttered window, service rooms, steps and an evening picture. Normal page length |
 
 - The still level is built first. It is the page the server sends to everyone; the walk is added on top.

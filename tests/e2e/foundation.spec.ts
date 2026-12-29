@@ -13,7 +13,14 @@ test("home page, menus and phone bar work", async ({ page }, { project }) => {
   expect(overflow).toBe(0);
 
   const bar = page.getByRole("navigation", { name: "Book or message" });
+  // Phones show one Book button at a time: the page's own, then the bar.
+  const books = page.getByRole("link", { name: /^Book/ }).filter({ visible: true });
+  await expect(bar).toBeHidden();
+  if (phone) await expect(books).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(bar).toBeVisible({ visible: phone });
+  await expect(page.getByRole("link", { name: "Book a consultation" })).not.toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
 
   // The same menu check covers the phone menu and the desktop services menu.
   const header = page.getByRole("banner");

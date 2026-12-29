@@ -71,7 +71,49 @@
   /* A page that starts with a blue section gets a header in the same blue. */
   body:has([data-blue-header]) .site-header {
     border-color: transparent;
-    background-color: var(--color-wall);
+    background-color: var(--ground);
+  }
+  /* The walk deepens it a little as the house rises, so white walls stand out. */
+  body:has([data-blue-header]) {
+    --ground: color-mix(in srgb, var(--color-model-ground) var(--walk-ground, 0%), var(--color-wall));
+  }
+  .hero {
+    background-color: var(--ground);
+  }
+  .site-tagline {
+    color: var(--color-muted);
+  }
+  body:has([data-blue-header]) .site-tagline {
+    color: var(--color-neel);
+  }
+
+  /* Two lines on desktop, at any width. */
+  .hero-title {
+    @variant lg {
+      --display-size: min(var(--text-display), 5.3vw);
+      white-space: pre-line;
+    }
+  }
+
+  /*
+   * One Book button at a time on phones: the page's own, then the bar at the bottom.
+   * The header's button is for pages without a bar.
+   */
+  @media (width < 48rem) and (scripting: enabled) {
+    .phone-bar {
+      transition: transform 200ms ease-out;
+    }
+    body:has([data-main-book]) .phone-bar {
+      transform: translateY(100%);
+      visibility: hidden;
+    }
+    :is([data-main-away], [data-main-faded]) body .phone-bar {
+      transform: none;
+      visibility: visible;
+    }
+    body:has(.phone-bar) .header-book {
+      display: none;
+    }
   }
 
   /* The hero fills the first screen under the header, and is never shorter. */
@@ -104,6 +146,15 @@
   .walk-skip {
     display: none;
   }
+  .walk-panel p {
+    font-family: var(--font-heading);
+    font-size: var(--text-subtitle-phone);
+    line-height: var(--leading-subtitle);
+    text-wrap: pretty;
+    @variant lg {
+      font-size: var(--text-title-phone);
+    }
+  }
   .walk-panel {
     padding: var(--spacing-8) max(var(--gutter), (100% - var(--container-content)) / 2);
   }
@@ -117,25 +168,28 @@
     }
     .walk-panel {
       position: absolute;
-      bottom: calc(var(--spacing-button) + var(--spacing-12));
+      bottom: calc(var(--spacing-button) + var(--spacing-8));
       left: var(--gutter);
       right: var(--gutter);
       z-index: 1;
       padding: var(--spacing-4);
       @variant md {
-        right: auto;
         bottom: var(--spacing-12);
-        max-width: 25rem;
         padding: var(--spacing-6);
       }
       @variant lg {
-        left: max(var(--gutter), (100% - var(--container-content)) / 2);
-      }
-    }
-    [data-walk-panel="right"] .walk-panel {
-      @variant md {
-        left: auto;
-        right: max(var(--gutter), (100% - var(--container-content)) / 2);
+        --left: max(var(--gutter), (100vw - var(--container-content)) / 2);
+        right: auto;
+        left: var(--left);
+        bottom: calc((100svh - 73px) / 2);
+        translate: 0 50%;
+        width: min(25rem, var(--walk-panel-room) - var(--left) - var(--spacing-4));
+        container-type: inline-size;
+        padding: 0;
+        p {
+          padding: var(--spacing-6);
+          font-size: min(var(--text-title-phone), 9.2cqw);
+        }
       }
     }
   }

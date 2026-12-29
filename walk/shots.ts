@@ -10,7 +10,7 @@ export const walkLength = { desktop: 2.4, phone: 2 };
 export const easeRate = 8.5;
 export const turnSeconds = 0.7;
 /** A long lens, so the house looks like a model and not like a room. */
-export const lens = 20;
+export const lens = 13;
 
 export type CameraKey = {
   at: number;
@@ -39,11 +39,11 @@ export const cameras: Record<"desktop" | "phone", CameraPlan> = {
       { at: 0.1, height: 90, swing: 0, frame: 0 },
       { at: 0.3, height: 70, swing: 0.16, frame: 0.58 },
       { at: 0.55, height: 54, swing: 0.55, frame: 0.92 },
-      { at: 0.8, height: 45, swing: 0.9, frame: 0.98 },
-      { at: 1, height: 41, swing: 1, frame: 1 },
+      { at: 0.8, height: 41, swing: 0.9, frame: 0.98 },
+      { at: 1, height: 36, swing: 1, frame: 1 },
     ],
-    fit: { across: 19, down: 13 },
-    place: { x: 0.53, y: 0.46 },
+    fit: { across: 21.6, down: 11.6 },
+    place: { x: 0.655, y: 0.5 },
     besideDoor: 35,
   },
   phone: {
@@ -55,8 +55,8 @@ export const cameras: Record<"desktop" | "phone", CameraPlan> = {
       { at: 0.8, height: 47, swing: 0.9, frame: 0.96 },
       { at: 1, height: 43, swing: 1, frame: 1 },
     ],
-    fit: { across: 13.4, down: 16 },
-    place: { x: 0.5, y: 0.36 },
+    fit: { across: 15.2, down: 21 },
+    place: { x: 0.5, y: 0.34 },
     besideDoor: 35,
   },
 };
@@ -68,14 +68,23 @@ export const timing = {
   shutters: { from: 0.42, spread: 0.13, each: 0.1 },
   furniture: { from: 0.55, spread: 0.17, each: 0.08 },
   sun: { from: 0.5, to: 0.82 },
+  /** The stored soft shading, and the drawing's lines giving way to the real thing. */
+  softWalls: { from: 0.24, to: 0.55 },
+  softFurniture: { from: 0.6, to: 0.82 },
+  linesFade: { from: 0.58, to: 0.76 },
+  floors: { from: 0.36, to: 0.6 },
   /** The page's own text and buttons. */
   buttonsFade: { from: 0.07, to: 0.13 },
   titleMove: { desktop: { from: 0.1, to: 0.84 }, phone: { from: 0.28, to: 0.8 } },
   lettersSwap: { from: 0.08, to: 0.12 },
+  /** The compass gives way to plain ground, which turns a little deeper than the page. */
+  discFade: { from: 0.14, to: 0.38 },
+  ringShow: { from: 0.24, to: 0.44 },
+  ground: { from: 0.1, to: 0.45 },
 };
 
-/** The sun stays in the east. It only climbs, and drifts a little to the south. */
+/** Morning sun, low in the east-north-east. It only climbs a little. */
 export const sun = {
-  low: { height: 11, bearing: 78 },
-  high: { height: 40, bearing: 104 },
+  low: { height: 15, bearing: 74 },
+  high: { height: 27, bearing: 66 },
 };

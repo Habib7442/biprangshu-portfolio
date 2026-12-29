@@ -21,7 +21,7 @@ export function PhoneBar({ label, children }: { label: string; children: ReactNo
     <div className="phone-bar-space md:hidden">
       <nav
         aria-label={label}
-        className="phone-bar-space page-width fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-3 border-t border-line bg-paper pt-2"
+        className="phone-bar phone-bar-space page-width fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-3 border-t border-line bg-paper pt-2"
       >
         {children}
       </nav>

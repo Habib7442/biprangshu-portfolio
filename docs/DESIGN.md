@@ -29,6 +29,9 @@ One light theme. Colours come from old Bengali houses: indigo-washed walls, red-
 | `muted` | `#475483` | Secondary text |
 | `line` | `#c5d5e6` | Thin dividers |
 | `control` | `#6c7aa6` | Input and control borders |
+| `model-ground` | `#9cc3e0` | 3D walk only: the ground, and the hero behind it, once the house stands |
+| `model-wood` | `#b9824f` | 3D walk only: tables, chairs, bed frame, shelf, sofa legs |
+| `model-leaf` | `#55923f` | 3D walk only: plants |
 
 Checked contrast: muted on wall 5.2, white on floor 5.9, floor-deep on wall 5.9, white on shutter 6.7, neel on marigold 7.3. Never put white text on marigold.
 
@@ -45,7 +48,7 @@ All are on Google Fonts. Self-host with `next/font` and load only the script a p
 
 | Style | Desktop | Phone | Line height |
 |---|---|---|---|
-| Display (home H1) | 72px | 44px | 1.04 |
+| Display (home H1) | 72px, on two lines; smaller on narrow desktops so it keeps two | 44px | 1.04 |
 | Title (H1, H2) | 46px | 34px | 1.1 |
 | Subtitle (H3) | 28px | 26px | 1.2 |
 | Lead | 21px | 19px | 1.45 |
@@ -75,7 +78,7 @@ Widths: phone under 640px, tablet 640 to 1023px, desktop 1024px and up. Design a
 | **Button** | Red books. Green opens WhatsApp. Outline is everything else. White outline or white fill on dark. 48px high, 56px for the main one. One red button per area, except the rate card. Loading: label changes ("Booking…") and the button is disabled |
 | **Door compass** | A white disc with a `wall-soft` circle and small ticks. North at the top, the coloured plan turns, 8 plain letters with tap areas of at least 44px, a marigold circle behind the chosen one. Starts facing east. Text below reads "Main door faces east, Purba". Never says a direction is good or bad. In the booking form it has "I don't know" beside it |
 | **Quick action bar** | Book, WhatsApp, Call, Services. One row at 360px |
-| **Sticky phone bar** | Book and WhatsApp, white, 1px top line. Leaves room for the phone's home bar. Hidden on `/book` and `/admin` |
+| **Sticky phone bar** | Book and WhatsApp, white, 1px top line. Leaves room for the phone's home bar. Hidden on `/book` and `/admin`. On a page with its own main Book button it appears only once that button has gone, and the header's Book button is hidden on phones, so only one shows at a time |
 | **Visit strip** | Marigold band, one line per trip, two at most |
 | **Service rooms** | Five services as rooms of one plan with 6px walls and door gaps. The plot sits outside with a dashed green boundary. The whole room is the link. Used on `/vastu-consultation`, and on home for the still level |
 | **Rate card** | Rows, not cards: name, what's included, price, button. Prices as ₹5,000 or ₹1,25,000 |

@@ -1,12 +1,16 @@
 import { BufferAttribute, BufferGeometry, Color } from "three";
 import type { Point, Shape, Token } from "@/lib/house/drawing";
 
-export type Palette = Record<Token, Color>;
+/** Paper in the model is a warm white, not the page's pure white. The rest are mixed from tokens. */
+export type ModelColour = Token | "white" | "linen" | "stone" | "wood" | "leaf" | "clay" | "gap" | "straw" | "model-ground";
+export type Palette = Record<ModelColour, Color>;
 
 /** The colours come from the page's own tokens, so they can't drift apart. */
 export function readPalette(): Palette {
   const style = getComputedStyle(document.documentElement);
-  const read = (token: Token) => new Color(style.getPropertyValue(`--color-${token}`).trim());
+  const read = (token: string) => new Color(style.getPropertyValue(`--color-${token}`).trim());
+  const wood = read("model-wood");
+  const white = new Color().setRGB(0.785, 0.735, 0.7);
   return {
     neel: read("neel"),
     "neel-deep": read("neel-deep"),
@@ -18,6 +22,16 @@ export function readPalette(): Palette {
     shutter: read("shutter"),
     "shutter-deep": read("shutter-deep"),
     marigold: read("marigold"),
+    white,
+    wood,
+    linen: white.clone().lerp(wood, 0.3),
+    stone: white.clone().multiplyScalar(0.7),
+    /** The dark behind the slats. */
+    gap: read("shutter-deep").multiplyScalar(0.3),
+    straw: white.clone().lerp(wood, 0.55),
+    "model-ground": read("model-ground"),
+    leaf: read("model-leaf"),
+    clay: read("floor").lerp(wood, 0.45),
   };
 }
 

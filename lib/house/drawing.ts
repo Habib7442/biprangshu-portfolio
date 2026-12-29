@@ -31,9 +31,9 @@ export type Shape = {
   late?: boolean;
 };
 
-/** Size of the living room tiles, and where they start. */
-export const livingTiles = { x: -1.625, z: -3.9, w: 6.525, d: 5.275, columns: 13, rows: 11 };
-const bathTiles = { x: 2.375, z: 1.625, w: 2.525, d: 2.275, columns: 6, rows: 5 };
+/** The living room floor and its square tiles, laid from the front left corner. */
+export const livingTiles = { x: -1.625, z: -3.9, w: 6.525, d: 5.275, size: 6.525 / 13 };
+const bathTiles = { x: 2.375, z: 1.625, w: 2.525, d: 2.275, size: 2.525 / 6 };
 
 /** The compass: a white disc with a soft blue circle that the house just fits inside. */
 export const compass = { inner: 7, disc: 7 / 0.81, letters: (7 / 0.81) * 0.905 };
@@ -62,16 +62,10 @@ function arc(cx: number, cz: number, radius: number, from: number, to: number): 
   });
 }
 
-function grid({ x, z, w, d, columns, rows }: typeof livingTiles): Point[][] {
+function grid({ x, z, w, d, size }: typeof livingTiles): Point[][] {
   const lines: Point[][] = [];
-  for (let i = 0; i <= columns; i++) {
-    const at = x + (w * i) / columns;
-    lines.push([[at, z], [at, z + d]]);
-  }
-  for (let i = 0; i <= rows; i++) {
-    const at = z + (d * i) / rows;
-    lines.push([[x, at], [x + w, at]]);
-  }
+  for (let at = 0; at < w + 0.001; at += size) lines.push([[x + at, z], [x + at, z + d]]);
+  for (let at = 0; at < d + 0.001; at += size) lines.push([[x, z + at], [x + w, z + at]]);
   return lines;
 }
 
@@ -269,6 +263,23 @@ function buildCompass(): Shape[] {
     { id: "disc", lines: [circle(0, 0, compass.disc, 128)], closed: true, fill: "paper", layer: "base" },
     { id: "inner", lines: [circle(0, 0, compass.inner, 128)], closed: true, fill: "wall-soft", layer: "base" },
     { id: "ticks", lines: ticks, stroke: "neel", width: 0.06, layer: "base" },
+  ];
+}
+
+/** What stays on the ground when the disc has faded. Only the 3D walk uses it. */
+export function ringShapes(): Shape[] {
+  const at = 7.1;
+  const marks = [0, 1, 2, 3].map((quarter): Point[] => {
+    const a = quarter * half;
+    const point = (out: number, side: number): Point => [
+      Math.sin(a) * out + Math.cos(a) * side,
+      -Math.cos(a) * out + Math.sin(a) * side,
+    ];
+    return [point(at + 0.55, 0), point(at, 0.15), point(at - 0.55, 0), point(at, -0.15)];
+  });
+  return [
+    { id: "ring", lines: [circle(0, 0, at, 128)], closed: true, stroke: "paper", width: 0.07, layer: "base" },
+    { id: "marks", lines: marks, closed: true, fill: "paper", layer: "base" },
   ];
 }
 

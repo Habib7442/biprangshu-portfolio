@@ -2,31 +2,25 @@
  * The solid pieces of the house as plain data. Each piece is a box, cylinder or
  * ball with a colour, and rises from the floor together with its group.
  */
-import {
-  circle,
-  frontDoorLeaf,
-  insideDoorLeaves,
-  type Point,
-  type Token,
-} from "@/lib/house/drawing";
+import { frontDoorLeaf, insideDoorLeaves } from "@/lib/house/drawing";
 import {
   furniture,
   heights,
-  house,
   solidRects,
-  step,
   wallRect,
   walls,
   type Furniture,
   type Rect,
 } from "@/lib/house/plan";
+import { frontSteps, planter, pots } from "./outside";
+import type { ModelColour } from "./flat";
 import { timing } from "./shots";
 
-export type PartShape = "box" | "cylinder" | "ball";
+export type PartShape = "box" | "rounded" | "cylinder" | "bush";
 
 export type Part = Rect & {
   shape: PartShape;
-  colour: Token;
+  colour: ModelColour;
   /** Bottom and top, in metres, once it stands. */
   y0: number;
   y1: number;
@@ -36,7 +30,7 @@ export type Part = Rect & {
   small?: boolean;
 };
 
-export type Cap = Rect & { colour: Token; start: number; each: number; shrinks?: boolean };
+export type Cap = Rect & { colour: ModelColour; start: number; each: number; shrinks?: boolean };
 
 export type Shutter = {
   /** The hinge, and the direction the closed shutter runs from it. */
@@ -65,14 +59,14 @@ function buildWalls() {
   for (const wall of walls) {
     for (const rect of solidRects(wall)) {
       const start = from + middle(rect) * spread;
-      parts.push({ ...rect, shape: "box", colour: "paper", y0: 0, y1: heights.wall, start, each });
+      parts.push({ ...rect, shape: "box", colour: "white", y0: 0, y1: heights.wall, start, each });
       caps.push({ ...rect, colour: "neel", start, each });
     }
     for (const opening of wall.openings) {
       if (opening.kind !== "window") continue;
       const rect = wallRect(wall, opening.from, opening.to);
       const start = from + middle(rect) * spread;
-      const common = { ...rect, shape: "box", colour: "paper", start, each } as const;
+      const common = { ...rect, shape: "box", colour: "white", start, each } as const;
       parts.push(
         { ...common, y0: 0, y1: heights.sill },
         { ...common, y0: heights.windowTop, y1: heights.wall },
@@ -115,12 +109,12 @@ type Block = [
   d: number,
   y0: number,
   y1: number,
-  colour: Token,
+  colour: ModelColour,
   shape?: PartShape,
 ];
 
 /** Four legs, set in from the corners. */
-function legs({ x, z, w, d }: Rect, top: number, thick: number, colour: Token): Block[] {
+function legs({ x, z, w, d }: Rect, top: number, thick: number, colour: ModelColour): Block[] {
   const right = x + w - thick;
   const bottom = z + d - thick;
   return [[x, z], [right, z], [x, bottom], [right, bottom]].map(
@@ -132,84 +126,101 @@ function blocks(item: Furniture): Block[] {
   const { x, z, w, d, height: h } = item;
   switch (item.kind) {
     case "rug":
-      return [[x, z, w, d, 0, h, "wall-soft"]];
+      return [[x, z, w, d, 0, h, "straw"]];
     case "bed":
       return [
-        [x, z, w, d, 0.06, 0.26, "neel"],
-        [x + 0.04, z + 0.04, w - 0.06, d - 0.08, 0.26, 0.46, "paper"],
-        [x + 0.72, z + 0.01, w - 0.7, d - 0.02, 0.3, h, "wall"],
-        [x, z, 0.07, d, 0, 0.95, "neel"],
-        [x + 0.14, z + 0.14, 0.42, 0.58, 0.46, 0.58, "wall"],
-        [x + 0.14, z + d - 0.72, 0.42, 0.58, 0.46, 0.58, "wall"],
+        [x, z, w, d, 0.16, 0.32, "wood", "rounded"],
+        ...legs(item, 0.16, 0.1, "wood"),
+        [x + 0.06, z + 0.06, w - 0.12, d - 0.12, 0.32, 0.52, "linen", "rounded"],
+        [x + 0.66, z + 0.02, w - 0.68, d - 0.04, 0.34, 0.57, "white", "rounded"],
+        [x, z, 0.09, d, 0, 1, "wood", "rounded"],
+        [x + 0.13, z + 0.16, 0.44, 0.58, 0.5, 0.66, "white", "rounded"],
+        [x + 0.13, z + d - 0.74, 0.44, 0.58, 0.5, 0.66, "white", "rounded"],
       ];
     case "bedside":
       return [
-        [x, z, w, d, 0, h, "paper"],
-        [x + 0.15, z + 0.15, 0.12, 0.12, h, h + 0.12, "neel", "cylinder"],
-        [x + 0.09, z + 0.09, 0.24, 0.24, h + 0.12, h + 0.34, "marigold", "cylinder"],
+        [x, z, w, d, 0, h, "wood"],
+        [x + 0.13, z + 0.13, 0.16, 0.16, h, h + 0.26, "white", "cylinder"],
       ];
     case "wardrobe":
       return [
-        [x, z, w, d, 0, h, "wall-soft"],
-        [x + w / 2 - 0.01, z - 0.012, 0.02, 0.02, 0.1, h - 0.1, "neel"],
+        [x, z, w, d, 0, h, "wood"],
+        [x + 0.04, z - 0.02, w / 2 - 0.05, 0.03, 0.08, h - 0.05, "wood"],
+        [x + w / 2 + 0.01, z - 0.02, w / 2 - 0.05, 0.03, 0.08, h - 0.05, "wood"],
       ];
     case "sofa":
       return [
-        [x, z, w, d, 0.08, 0.36, "paper"],
-        [x, z + d - 0.22, w, 0.22, 0.08, h, "paper"],
-        [x, z, 0.19, d, 0.08, 0.56, "paper"],
-        [x + w - 0.19, z, 0.19, d, 0.08, 0.56, "paper"],
-        [x + 0.21, z + 0.02, w / 2 - 0.23, d - 0.28, 0.36, 0.48, "wall"],
-        [x + w / 2 + 0.02, z + 0.02, w / 2 - 0.23, d - 0.28, 0.36, 0.48, "wall"],
+        ...legs(item, 0.12, 0.08, "wood"),
+        [x, z, w, d, 0.1, 0.34, "linen", "rounded"],
+        [x + 0.1, z + d - 0.24, w - 0.2, 0.24, 0.12, h + 0.05, "linen", "rounded"],
+        [x, z, 0.21, d, 0.1, 0.58, "linen", "rounded"],
+        [x + w - 0.21, z, 0.21, d, 0.1, 0.58, "linen", "rounded"],
+        [x + 0.22, z + 0.01, w / 2 - 0.23, d - 0.24, 0.32, 0.5, "white", "rounded"],
+        [x + w / 2 + 0.01, z + 0.01, w / 2 - 0.23, d - 0.24, 0.32, 0.5, "white", "rounded"],
+        [x + 0.24, z + d - 0.38, w / 2 - 0.26, 0.18, 0.46, h + 0.02, "white", "rounded"],
+        [x + w / 2 + 0.02, z + d - 0.38, w / 2 - 0.26, 0.18, 0.46, h + 0.02, "white", "rounded"],
       ];
     case "armchair":
       return [
-        [x, z, w, d, 0.08, 0.36, "paper"],
-        [x, z, 0.2, d, 0.08, h, "paper"],
-        [x, z, w, 0.15, 0.08, 0.54, "paper"],
-        [x, z + d - 0.15, w, 0.15, 0.08, 0.54, "paper"],
-        [x + 0.22, z + 0.17, w - 0.24, d - 0.34, 0.36, 0.48, "wall"],
+        ...legs(item, 0.12, 0.08, "wood"),
+        [x, z, w, d, 0.1, 0.34, "linen", "rounded"],
+        [x, z + 0.06, 0.22, d - 0.12, 0.12, h + 0.05, "linen", "rounded"],
+        [x, z, w, 0.17, 0.1, 0.56, "linen", "rounded"],
+        [x, z + d - 0.17, w, 0.17, 0.1, 0.56, "linen", "rounded"],
+        [x + 0.2, z + 0.18, w - 0.21, d - 0.36, 0.32, 0.5, "white", "rounded"],
       ];
     case "low-table":
-      return [[x, z, w, d, h - 0.07, h, "paper"], ...legs(item, h - 0.07, 0.07, "neel")];
+      return [
+        [x, z, w, d, h - 0.09, h, "wood", "rounded"],
+        ...legs({ x: x + 0.05, z: z + 0.05, w: w - 0.1, d: d - 0.1 }, h - 0.08, 0.08, "wood"),
+      ];
     case "shelf":
       return [
-        [x, z, w, 0.04, 0, h, "paper"],
-        [x, z, 0.05, d, 0, h, "paper"],
-        [x + w - 0.05, z, 0.05, d, 0, h, "paper"],
-        ...[0.05, 0.52, 0.99, h - 0.05].map(
-          (y) => [x, z, w, d, y, y + 0.05, "paper"] as Block,
+        [x, z, w, 0.04, 0, h, "wood"],
+        [x, z, 0.06, d, 0, h, "wood"],
+        [x + w - 0.06, z, 0.06, d, 0, h, "wood"],
+        ...[0.05, 0.52, 0.99, h - 0.06].map(
+          (y) => [x, z, w, d, y, y + 0.06, "wood"] as Block,
         ),
-        [x + 0.15, z + 0.08, 0.35, 0.2, 0.57, 0.85, "neel"],
-        [x + 0.55, z + 0.08, 0.2, 0.2, 0.57, 0.78, "shutter"],
-        [x + 1.1, z + 0.08, 0.45, 0.2, 1.04, 1.3, "floor"],
-        [x + 0.2, z + 0.08, 0.3, 0.2, 1.04, 1.26, "wall"],
+        [x + 0.15, z + 0.08, 0.35, 0.2, 0.58, 0.86, "neel"],
+        [x + 0.55, z + 0.08, 0.2, 0.2, 0.58, 0.8, "shutter"],
+        [x + 1.1, z + 0.08, 0.45, 0.2, 1.05, 1.3, "marigold"],
+        [x + 0.2, z + 0.08, 0.3, 0.2, 1.05, 1.27, "wall"],
+        [x + 0.25, z + 0.06, 0.24, 0.24, h, h + 0.2, "white", "cylinder"],
+        [x + 0.1, z - 0.09, 0.54, 0.54, h + 0.14, h + 0.62, "leaf", "bush"],
       ];
     case "plant":
       return [
-        [x + 0.07, z + 0.07, w - 0.14, d - 0.14, 0, 0.36, "floor", "cylinder"],
-        [x - 0.02, z + 0.02, 0.42, 0.42, 0.42, 0.95, "shutter", "ball"],
-        [x + 0.16, z - 0.02, 0.38, 0.38, 0.5, 1.12, "shutter", "ball"],
-        [x + 0.1, z + 0.18, 0.4, 0.4, 0.34, 0.8, "shutter-deep", "ball"],
+        [x + 0.05, z + 0.05, w - 0.1, d - 0.1, 0, 0.42, "clay", "cylinder"],
+        [x - 0.22, z - 0.22, w + 0.44, d + 0.44, 0.34, 1.35, "leaf", "bush"],
       ];
     case "counter":
       return [
-        [x, z, w, d, 0, h - 0.05, "paper"],
-        [x, z - 0.03, w, d + 0.03, h - 0.05, h, "neel"],
+        [x, z, w, d, 0, h - 0.06, "wood"],
+        [x, z - 0.04, w, d + 0.04, h - 0.06, h, "neel-deep"],
         [x + 2.05, z + 0.13, 0.75, 0.34, h, h + 0.012, "wall"],
-        [x + 0.75, z + 0.1, 0.7, 0.4, h, h + 0.03, "paper"],
-        [x + 3.3, z + 0.18, 0.26, 0.26, h, h + 0.3, "floor", "cylinder"],
+        [x + 2.4, z + 0.47, 0.05, 0.05, h, h + 0.24, "white"],
+        [x + 0.75, z + 0.1, 0.7, 0.4, h, h + 0.03, "white"],
+        ...[0.83, 1.15].flatMap((dx) =>
+          [0.14, 0.33].map(
+            (dz) => [x + dx, z + dz, 0.15, 0.15, h + 0.03, h + 0.045, "neel-deep", "cylinder"] as Block,
+          ),
+        ),
+        [x + 3.25, z + 0.16, 0.32, 0.32, h, h + 0.3, "clay", "cylinder"],
+        ...[0.02, 0.98, 1.94, 2.9].map(
+          (dx) => [x + dx, z - 0.02, 0.92, 0.03, 0.1, h - 0.12, dx > 1.9 ? "linen" : "wood"] as Block,
+        ),
       ];
     case "dining-table":
       return [
-        [x, z, w, d, h - 0.06, h, "paper", "cylinder"],
-        [x + w / 2 - 0.06, z + d / 2 - 0.06, 0.12, 0.12, 0, h - 0.06, "neel", "cylinder"],
-        [x + w / 2 - 0.27, z + d / 2 - 0.27, 0.54, 0.54, 0, 0.04, "neel", "cylinder"],
-        [x + w / 2 - 0.09, z + d / 2 - 0.09, 0.18, 0.18, h, h + 0.14, "floor", "cylinder"],
-        [x + w / 2 - 0.14, z + d / 2 - 0.14, 0.28, 0.28, h + 0.12, h + 0.4, "shutter", "ball"],
+        [x, z, w, d, h - 0.07, h, "wood", "cylinder"],
+        [x + w / 2 - 0.07, z + d / 2 - 0.07, 0.14, 0.14, 0, h - 0.06, "wood", "cylinder"],
+        [x + w / 2 - 0.27, z + d / 2 - 0.27, 0.54, 0.54, 0, 0.05, "wood", "cylinder"],
+        [x + w / 2 - 0.1, z + d / 2 - 0.1, 0.2, 0.2, h, h + 0.17, "white", "cylinder"],
+        [x + w / 2 - 0.24, z + d / 2 - 0.24, 0.48, 0.48, h + 0.12, h + 0.55, "leaf", "bush"],
       ];
     case "chair": {
-      const thin = 0.05;
+      const thin = 0.06;
       const back: Record<NonNullable<Furniture["back"]>, Rect> = {
         left: { x, z, w: thin, d },
         right: { x: x + w - thin, z, w: thin, d },
@@ -217,27 +228,30 @@ function blocks(item: Furniture): Block[] {
         bottom: { x, z: z + d - thin, w, d: thin },
       };
       const b = back[item.back ?? "left"];
+      const wide = b.w > b.d;
       return [
-        [x, z, w, d, 0.4, 0.46, "wall"],
-        ...legs(item, 0.4, thin, "neel"),
-        [b.x, b.z, b.w, b.d, 0.46, h, "neel"],
+        [x, z, w, d, 0.4, 0.47, "wood", "rounded"],
+        ...legs(item, 0.42, thin, "wood"),
+        [b.x, b.z, wide ? thin : b.w, wide ? b.d : thin, 0.45, h, "wood"],
+        [wide ? b.x + b.w - thin : b.x, wide ? b.z : b.z + b.d - thin, wide ? thin : b.w, wide ? b.d : thin, 0.45, h, "wood"],
+        [b.x, b.z, b.w, b.d, h - 0.2, h, "wood", "rounded"],
       ];
     }
     case "toilet":
       return [
-        [x, z + 0.04, 0.42, d - 0.08, 0, h, "paper"],
-        [x + w - 0.2, z, 0.2, d, 0, 0.8, "paper"],
-        [x + 0.05, z + 0.09, 0.3, d - 0.18, h, h + 0.012, "wall"],
+        [x, z + 0.04, 0.44, d - 0.08, 0, h, "white", "rounded"],
+        [x + w - 0.2, z, 0.2, d, 0, 0.8, "white", "rounded"],
+        [x + 0.07, z + 0.1, 0.28, d - 0.2, h, h + 0.012, "wall"],
       ];
     case "basin":
       return [
-        [x + 0.18, z + 0.12, 0.18, 0.18, 0, h - 0.14, "paper", "cylinder"],
-        [x, z, w, d, h - 0.14, h, "paper"],
+        [x + 0.18, z + 0.12, 0.18, 0.18, 0, h - 0.14, "white", "cylinder"],
+        [x, z, w, d, h - 0.14, h, "white", "rounded"],
         [x + 0.07, z + 0.06, w - 0.14, d - 0.12, h, h + 0.012, "wall"],
       ];
     case "shower":
       return [
-        [x, z, w, d, 0, h, "paper"],
+        [x, z, w, d, 0, h, "white"],
         [x + w - 0.06, z + d / 2, 0.04, 0.04, 0, 2, "neel"],
         [x + w - 0.24, z + d / 2 - 0.09, 0.2, 0.2, 2, 2.05, "neel", "cylinder"],
       ];
@@ -277,7 +291,7 @@ function buildFurniture(): Part[] {
 
 function buildDoors(): Part[] {
   const { from, spread, each } = timing.walls;
-  const leaf = (rect: Rect, colour: Token): Part => ({
+  const leaf = (rect: Rect, colour: ModelColour): Part => ({
     ...rect,
     shape: "box",
     colour,
@@ -289,53 +303,93 @@ function buildDoors(): Part[] {
   const front = leaf(frontDoorLeaf, "marigold");
   return [
     front,
-    {
-      ...front,
-      x: frontDoorLeaf.x - 0.05,
-      z: frontDoorLeaf.z + frontDoorLeaf.d - 0.2,
-      w: frontDoorLeaf.w + 0.1,
-      d: 0.08,
-      y0: 0.98,
-      y1: 1.06,
-      colour: "neel",
-      small: true,
-    },
-    ...insideDoorLeaves.map((rect) => leaf(rect, "wall-soft")),
-    { ...step, shape: "box", colour: "paper", y0: 0, y1: 0.16, start: from, each },
+    // Four raised panels and a knob on each side of the leaf.
+    ...[-1, 1].flatMap((side) => {
+      const { x, z, w, d } = frontDoorLeaf;
+      const panel = (from: number, to: number, y0: number, y1: number): Part => ({
+        ...front,
+        x: side < 0 ? x - 0.02 : x + w,
+        w: 0.02,
+        z: z + d * from,
+        d: d * (to - from),
+        y0,
+        y1,
+      });
+      return [
+        panel(0.1, 0.46, 0.2, 0.9),
+        panel(0.54, 0.9, 0.2, 0.9),
+        panel(0.1, 0.46, 1.15, 1.95),
+        panel(0.54, 0.9, 1.15, 1.95),
+        {
+          ...front,
+          shape: "cylinder" as const,
+          colour: "neel-deep" as const,
+          x: side < 0 ? x - 0.09 : x + w + 0.01,
+          w: 0.08,
+          z: z + d * 0.93,
+          d: 0.08,
+          y0: 0.96,
+          y1: 1.06,
+        },
+      ];
+    }),
+    ...insideDoorLeaves.map((rect) => leaf(rect, "white")),
+    ...frontSteps.map(
+      ({ height, ...rect }): Part => ({
+        ...rect,
+        shape: "box",
+        colour: "stone",
+        y0: 0,
+        y1: height,
+        start: from + 0.1,
+        each,
+      }),
+    ),
+  ];
+}
+
+/** Pots beside the steps and a planter under the front window. */
+function buildOutside(): Part[] {
+  const { from, spread, each } = timing.furniture;
+  const start = from + spread;
+  const part = (rect: Rect, y0: number, y1: number, colour: ModelColour, shape: PartShape): Part => ({
+    ...rect,
+    y0,
+    y1,
+    colour,
+    shape,
+    start,
+    each,
+  });
+  const around = ({ x, z, w, d }: Rect, by: number): Rect => ({
+    x: x - by,
+    z: z - by,
+    w: w + by * 2,
+    d: d + by * 2,
+  });
+  const bushes = 4;
+  const wide = planter.w / bushes;
+  return [
+    ...pots.flatMap(({ height, ...rect }, i) => [
+      part(rect, 0, height, i ? "stone" : "clay", "cylinder"),
+      part(around(rect, 0.03), height - 0.1, height, i ? "stone" : "clay", "cylinder"),
+      part(around(rect, rect.w * 0.55), height - 0.04, height + rect.w * 2.1, "leaf", "bush"),
+    ]),
+    part(planter, 0, 0.36, "stone", "box"),
+    part(around(planter, -0.06), 0.3, 0.37, "shutter-deep", "box"),
+    ...Array.from({ length: bushes }, (_, i) =>
+      part(
+        { x: planter.x + i * wide - 0.08, z: planter.z - 0.12, w: wide + 0.16, d: planter.d + 0.24 },
+        0.32,
+        0.86 + (i % 2) * 0.12,
+        "leaf",
+        "bush",
+      ),
+    ),
   ];
 }
 
 const built = buildWalls();
 export const caps = built.caps;
 export const shutters = built.shutters;
-export const parts: Part[] = [...built.parts, ...buildDoors(), ...buildFurniture()];
-
-const corners = ({ x, z, w, d }: Rect): Point[] => [
-  [x, z],
-  [x + w, z],
-  [x + w, z + d],
-  [x, z + d],
-];
-
-/** Where soft contact shadows belong. "side" is the side of the outline they fall on. */
-export type Contact = { line: Point[]; side: "in" | "out" };
-
-export const wallContacts: Contact[] = [
-  { line: corners(house), side: "out" },
-  { line: corners({ x: -1.625, z: -3.9, w: 6.525, d: 5.275 }), side: "in" },
-  { line: corners({ x: -4.9, z: -3.9, w: 3.025, d: 4.275 }), side: "in" },
-  { line: corners({ x: 2.375, z: 1.625, w: 2.525, d: 2.275 }), side: "in" },
-  {
-    line: [[-4.9, 0.625], [-1.875, 0.625], [-1.875, 1.625], [2.125, 1.625], [2.125, 3.9], [-4.9, 3.9]],
-    side: "in",
-  },
-];
-
-export const furnitureContacts: Contact[] = furniture
-  .filter(({ kind }) => kind !== "rug")
-  .map((item) => ({
-    line: item.round
-      ? circle(item.x + item.w / 2, item.z + item.d / 2, item.w / 2, 24)
-      : corners(item),
-    side: "out",
-  }));
+export const parts: Part[] = [...built.parts, ...buildDoors(), ...buildFurniture(), ...buildOutside()];

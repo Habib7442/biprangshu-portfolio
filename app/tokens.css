@@ -28,6 +28,10 @@
   --color-muted: #475483;
   --color-line: #c5d5e6;
   --color-control: #6c7aa6;
+  /* Only for the 3D walk: the ground under the house, wood and leaves. */
+  --color-model-ground: #9cc3e0;
+  --color-model-wood: #b9824f;
+  --color-model-leaf: #55923f;
 
   /* Type (section 3). Sizes are rem so they follow the reader's text size. */
   --font-heading: var(--font-tiro-bangla), serif;
@@ -107,7 +111,7 @@
   font-size: var(--text-display-phone);
   line-height: var(--leading-display);
   @variant lg {
-    font-size: var(--text-display);
+    font-size: var(--display-size, var(--text-display));
   }
 }
 @utility type-title {

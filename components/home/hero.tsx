@@ -19,7 +19,7 @@ export function Hero() {
   return (
     <>
       {/* data-blue-header makes the header the same colour (see globals.css). */}
-      <section data-blue-header data-walk-section className="hero relative bg-wall">
+      <section data-blue-header data-walk-section className="hero relative">
         <div data-walk-stage className="hero-stage isolate">
           <a
             href="#after-walk"
@@ -39,7 +39,7 @@ export function Hero() {
                 {t("home.title")}
               </h1>
               <p data-walk-fade="early" className="type-lead mt-3 max-w-text lg:mt-6">
-                {t("home.line")}
+                {t.rich("home.line", { nb: (words) => <span className="whitespace-nowrap">{words}</span> })}
               </p>
               <div
                 data-walk-fade="early"
@@ -62,7 +62,7 @@ export function Hero() {
           </div>
         </div>
         <div className="walk-panel bg-paper">
-          <p className="type-lead max-w-text">{t("home.places")}</p>
+          <p>{t("home.places")}</p>
         </div>
       </section>
       <div id="after-walk" tabIndex={-1} className="outline-none" />
