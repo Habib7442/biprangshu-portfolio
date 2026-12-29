@@ -11,9 +11,14 @@ import {
   ShadowMaterial,
   type Texture,
   Vector2,
+  Vector3,
+  Vector4,
 } from "three";
 import { livingTiles } from "@/lib/house/drawing";
 import { storedReach } from "./stored";
+
+/** Half the width of each band of shade, in metres. */
+export const bandWidths = ["1.7", "2.2", "2.0"];
 
 export function createShading(soft: Texture, sunless: Texture) {
   const uniforms = {
@@ -32,6 +37,11 @@ export function createShading(soft: Texture, sunless: Texture) {
     /** Soft bands of shade lying along the sun, as if it came in through a tall window. */
     acrossSun: { value: new Vector2(1, 0) },
     bands: { value: 0 },
+    /** Where the bands lie, in metres across the sun. */
+    bandsAt: { value: new Vector3() },
+    /** Text on the ground: its middle and half its size in canvas points. No shadow falls there. */
+    clear: { value: new Vector4() },
+    clearAmount: { value: 0 },
     /** Where the ground's shade starts to fade under the header, and over what distance. */
     topEdge: { value: new Vector2(1e6, 1) },
   };
@@ -145,7 +155,11 @@ export function createShading(soft: Texture, sunless: Texture) {
         .replace("#include <color_fragment>", `#include <color_fragment>\n${tiles}`)
         .replace(
           "#include <opaque_fragment>",
-          "outgoingLight *= mix( softTint, vec3( 1.0 ), softShading() );\n#include <opaque_fragment>",
+          // Sunlight on white walls is a little cooler, or they look beige. Shaded walls stay as they are.
+          `outgoingLight += reflectedLight.directDiffuse * vec3( 0.07, 0.16, 0.27 )
+            * smoothstep( 0.6, 0.68, min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) );
+          outgoingLight *= mix( softTint, vec3( 1.0 ), softShading() );
+#include <opaque_fragment>`,
         );
     };
     return material;
@@ -155,13 +169,20 @@ export function createShading(soft: Texture, sunless: Texture) {
     uniform vec2 acrossSun;
     uniform float bands;
     uniform vec2 topEdge;
+    uniform vec3 bandsAt;
+    uniform vec4 clear;
+    uniform float clearAmount;
     varying vec2 vGround;
     float band(float at, float middle, float wide) {
       return smoothstep(-0.7, 0.7, wide - abs(at - middle));
     }
     float windowShade() {
       float at = dot(vGround, acrossSun);
-      return max(band(at, -12.5, 1.7), max(band(at, -18.5, 2.2), band(at, 12.6, 2.0)));
+      return max(band(at, bandsAt.x, ${bandWidths[0]}), max(band(at, bandsAt.y, ${bandWidths[1]}), band(at, bandsAt.z, ${bandWidths[2]})));
+    }
+    float besideText() {
+      float away = length(max(abs(gl_FragCoord.xy - clear.xy) - clear.zw, 0.0));
+      return 1.0 - clearAmount * (1.0 - smoothstep(0.0, topEdge.y, away));
     }
   `;
 
@@ -177,7 +198,7 @@ export function createShading(soft: Texture, sunless: Texture) {
         .replace("#include <common>", `#include <common>\n${storedStart}\n${bandStart}`)
         .replace(
           "opacity * ( 1.0 - getShadowMask() )",
-          /* glsl */ `smoothstep(0.0, 1.0, (topEdge.x - gl_FragCoord.y) / topEdge.y) * (1.0 - (1.0 - opacity * max(1.0 - getShadowMask(), storedSunAmount * texture2D(storedSun, storedAt(vHouse.xz)).r))
+          /* glsl */ `smoothstep(0.0, 1.0, (topEdge.x - gl_FragCoord.y) / topEdge.y) * (1.0 - (1.0 - opacity * besideText() * max(1.0 - getShadowMask(), storedSunAmount * texture2D(storedSun, storedAt(vHouse.xz)).r))
             * (1.0 - 0.8 * (1.0 - onFloor(vHouse.xz)))
             * (1.0 - opacity * bands * windowShade()))`,
         );

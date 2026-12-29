@@ -50,7 +50,7 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **55 to 80%:** furniture rises, small pieces last. Two steps, two pots and a planter stand outside the door. The morning sun comes in low from the east-north-east with long soft shadows.
 - **80 to 100%:** the camera glides to a low three-quarter view and slows down.
 - **Camera:** it swings round so the front door is in view for all 8 directions. Of the two sides of the door it takes the one where the sun comes in from the side, so some walls are lit and the shadows show. The ring swings with the picture and the sun stays in the east. On desktop the house ends in the right 60 to 65% of the screen, seen from 36 degrees through a long lens. On phones the whole house fits with a small margin.
-- **Text:** one sentence on what he does, on a white panel that scrolls in at the end. On desktop it stands in the open ground on the left, half way up, and never touches the house. On phones it sits just above the bottom bar. On the still page the same sentence is a white band under the hero.
+- **Text:** one sentence on what he does, which scrolls in at the end. On desktop it is 44px heading text straight on the blue ground on the left, half way up, and never touches the house. On phones it is a white panel just above the bottom bar. On the still page the same sentence is a white band under the hero.
 - **This is the moment people remember.** Give it the most tuning time.
 
 ### Shot 3: Meet Biprangshu (desktop 1.6, phone 1.3)
@@ -109,11 +109,11 @@ Everything sits in one group that turns with the chosen direction, including the
 - Three lights: soft light from the sky, one sun, and the marigold windows at dusk (coloured surfaces, not real lights).
 - The sun is low in the east-north-east in shot 2, 27 degrees up at its end. It is high by shot 4 and gone in shot 6.
 - `docs/reference/hero-look.png` is the target for light, shadow and contrast. It is never shown on the site.
-- White walls are a warm white, never pure white. A floor in full sun is exactly its token colour. Shade is bluish: deeper blue on the ground, deeper red on the red floor, never grey.
+- White walls are a clean, very slightly warm white in the sun (about `#efebe6`), never pure white. A floor in full sun is exactly its token colour. Shade is bluish: deeper blue on the ground, deeper red on the red floor, never grey.
 - No tone mapping, because it would shift the token colours.
 - Soft shading in corners, at the foot of walls and under furniture is worked out once from the plan (`walk/stored.ts`) and read as a small picture. Both levels have it.
 - Full level: one shadow map from the sun, redrawn only when the house, walls or sun move. Light level: the sun's shadow on the floor and ground is worked out once for each direction and stored, so weaker phones keep the look.
-- Soft bands of shade lie across the open ground, along the sun. They fade out below the header.
+- Soft bands of shade lie across the open ground, along the sun. They fade out below the header. On desktop a band that would lie under the closing text moves to the nearest free place, and the house's shadow fades out before it reaches the letters.
 - The ground is the page itself: the 3D draws only what darkens it, so there is no visible edge. The header takes the same colour.
 - If something has to go to stay inside the limits, remove small objects, never the light or the shading.
 
@@ -126,7 +126,7 @@ Everything sits in one group that turns with the chosen direction, including the
 | **Still** | Reduce Motion on, data saver on, no WebGL, very little memory, the 3D file fails to load, or `cinematic_home` off | The designed 2D page: the turning compass drawing, shuttered window, service rooms, steps and an evening picture. Normal page length |
 
 - The still level is built first. It is the page the server sends to everyone; the walk is added on top.
-- Start at a level from what the browser reports, then watch the real speed. Below 45 frames a second for two seconds: lower the sharpness, then drop to light. Still under 30: finish the shot and switch to still.
+- Start at a level from what the browser reports, then watch the real speed. Below 45 frames a second for two seconds: lower the sharpness, and only if that is not enough drop to light, because losing the shadows shows far more. Below 25, do both at once. Still under 30 on light: finish the shot and switch to still.
 - If the graphics context is lost, show the still level without an error message.
 - Changing level must not move the page under the visitor's finger. Reserve the walk's height only once the walk is ready and the visitor is still at the top. If they have already scrolled, keep the still page for that visit.
 
@@ -137,7 +137,9 @@ Everything sits in one group that turns with the chosen direction, including the
 | Speed | 60 frames a second | 40 or more |
 | Triangles | 60,000 | 25,000 |
 | Draw calls | 60 | 35 |
-| Sharpness (pixel ratio) | up to 1.75 | up to 1.25 |
+| Sharpness (pixel ratio) | desktop 1.5 to 1.75, phones 2 to 2.5 | phones 2 |
+| Sharpness of the first, flat frame | 1.5 to 1.75 | 1.25 |
+| Sharpness after a slow-down | desktop 1.25, phones 1.5 | same |
 | Shadow map | one, 1024px | none |
 | 3D code, compressed | 150 KB | same |
 | Pictures for the walk | portrait only, 80 KB | same |
@@ -148,6 +150,8 @@ Loading order:
 1. HTML, fonts and the 2D plan. The page is complete and usable.
 2. After the page has loaded and the browser is idle, or at the first scroll or compass tap, fetch the 3D file.
 3. Build the scene out of sight, draw one frame, then swap it in for the 2D plan at the same position. Build it in short steps with a pause between them, so a slow phone can still answer a tap.
+
+After an update nobody keeps the old scene: the 3D file has a new name with each build, browsers must ask before reusing the home page, and a page brought back from an old tab or with the back button checks the build and reloads once if it is old (`components/home/new-build.ts`).
 
 Rules that keep it smooth:
 - Draw only when something changed. Stop fully when the stage is off screen or the tab is hidden.
@@ -162,7 +166,7 @@ Rules that keep it smooth:
 - **Shot list as data:** each shot has a start, an end, camera position, look-at point, lens, sun position and which parts are up. The code reads the list. Tuning means changing numbers, not code.
 - **Tuning view:** in development only, `/?tune=1` shows the current shot, camera numbers, frame rate, draw calls and triangles, with a slider to move through the walk.
 - **Phones have their own camera numbers.** A tall screen needs the camera further back and the subject in the upper two thirds.
-- **Text panels** sit on a plain `paper` block so they stay readable over any frame. Text never sits directly on the moving scene, except the H1 in shot 1, which has flat blue behind it and which the house then covers on its way up.
+- **Text panels** sit on a plain `paper` block so they stay readable over any frame. Text never sits directly on the moving scene, except the closing text of shot 2 on desktop, whose ground is kept free of shadow, and the H1 in shot 1, which has flat blue behind it and which the house then covers on its way up.
 
 ## 9. Access and search
 

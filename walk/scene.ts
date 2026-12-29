@@ -18,6 +18,7 @@ import {
   PlaneGeometry,
   Scene,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { directionAngle, directions, type Direction } from "@/lib/house/direction";
@@ -41,7 +42,7 @@ import {
   shutters,
   type PartShape,
 } from "./parts";
-import { createShading } from "./shade";
+import { bandWidths, createShading } from "./shade";
 import { bush, roundedBox } from "./shapes";
 import { lens, sun as sunPath, timing, type CameraPlan } from "./shots";
 import { createStoredSun, softShading } from "./stored";
@@ -56,6 +57,12 @@ export type Layout = {
   free: { x: number; y: number; width: number; height: number };
   camera: CameraPlan;
 };
+
+/** Where the bands of shade lie when no text stands in their way, in metres from the house. */
+const bandPlaces = [-12.5, -18.5, 12.6];
+
+/** "first" is for the flat drawing. It keeps the first frame quick, so the page can answer a tap. */
+type Sharpness = "first" | "best" | "low";
 
 /** Half the width the house takes in the last view, in metres. */
 const halfAcross = 6.95;
@@ -361,22 +368,30 @@ export async function createScene(
   scene.add(sky, sunLight, sunLight.target);
 
   let level = firstLevel;
+  let sharpness: Sharpness = "first";
+  let text: DOMRect | null = null;
+  let bandsFor = "";
   let layout: Layout | null = null;
   let curves = { height: (at: number) => at, swing: (at: number) => at, frame: (at: number) => at };
   let shadowKey = "";
   let storedFor = NaN;
   const report: CameraReport = { height: 90, swing: 0, distance: 0, scale: 0 };
 
-  function setPixelRatio(limit: number) {
-    // Ordinary screens draw more points than they show, which makes the edges crisp.
-    renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 1.5), limit));
+  function setSharpness() {
+    const phone = window.innerWidth < 1024;
+    // Drawing more points than the screen shows makes edges smooth. A phone's lines are
+    // thinner and its picture smaller, so it both needs and can afford more of them.
+    const full = level === "full";
+    let [least, most] = phone ? [2, full ? 2.5 : 2] : [1.5, 1.75];
+    if (sharpness === "first") [least, most] = full ? [1.5, 1.75] : [1.25, 1.25];
+    if (sharpness === "low") least = most = phone ? 1.5 : 1.25;
+    renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, least), most));
   }
 
   function applyLevel() {
     const shadows = level === "full";
     renderer.shadowMap.enabled = shadows;
     sunLight.castShadow = shadows;
-    setPixelRatio(shadows ? 1.75 : 1.25);
     // Without a shadow map, shade.ts reads the stored shadow instead.
     solids.forEach(({ mesh }) => ((mesh.material as Material).needsUpdate = true));
     for (const material of [baseMaterial, discMaterial, ringMaterial, lineMaterial, floorMaterial]) {
@@ -397,6 +412,7 @@ export async function createScene(
 
   function resize(next: Layout) {
     layout = next;
+    setSharpness();
     const { keys } = next.camera;
     curves = {
       height: cameraCurve(keys, "height"),
@@ -408,6 +424,49 @@ export async function createScene(
     // Shade on the ground fades out before it would be cut off by the plain header.
     const ratio = renderer.getPixelRatio();
     shading.uniforms.topEdge.value.set((next.height - next.free.y) * ratio, 110 * ratio);
+    keepClear(text);
+  }
+
+  /** Keeps shadows and bands of shade off text that stands on the bare ground. */
+  function keepClear(box: DOMRect | null) {
+    text = box;
+    bandsFor = "";
+    if (!box || !layout) return;
+    const ratio = renderer.getPixelRatio();
+    shading.uniforms.clear.value
+      .set(box.x + box.width / 2, layout.height - box.y - box.height / 2, box.width / 2, box.height / 2)
+      .multiplyScalar(ratio);
+  }
+
+  /** Moves a band that would lie under the text in the last view to the nearest free place. */
+  function placeBands(doorAngle: number) {
+    const key = `${doorAngle}`;
+    if (!layout || key === bandsFor) return;
+    bandsFor = key;
+    let [low, high] = [Infinity, -Infinity];
+    if (text) {
+      moveCamera(1, doorAngle, layout);
+      camera.updateMatrixWorld();
+      const bearing = radians(sunPath.high.bearing);
+      for (const x of [text.left, text.right]) {
+        for (const y of [text.top, text.bottom]) {
+          const point = new Vector3((x / layout.width) * 2 - 1, 1 - (y / layout.height) * 2, 0.5).unproject(camera);
+          // On from the camera through that spot, down to the ground.
+          const along = camera.position.y / (camera.position.y - point.y);
+          point.sub(camera.position).multiplyScalar(along).add(camera.position);
+          const across = point.x * Math.cos(bearing) + point.z * Math.sin(bearing);
+          low = Math.min(low, across);
+          high = Math.max(high, across);
+        }
+      }
+    }
+    const places = bandPlaces.map((place, i) => {
+      const half = Number(bandWidths[i]) + 0.7;
+      if (place + half < low || place - half > high) return place;
+      const free = [low - half, high + half].filter((at) => Math.abs(at) > 10);
+      return free.sort((a, b) => Math.abs(a - place) - Math.abs(b - place))[0] ?? place;
+    });
+    shading.uniforms.bandsAt.value.fromArray(places);
   }
 
   /** Where the house's left edge ends up on the stage, in CSS pixels. */
@@ -592,6 +651,7 @@ export async function createScene(
     const { uniforms } = shading;
     uniforms.sunRise.value = Math.sin(height);
     uniforms.acrossSun.value.set(Math.cos(bearing), Math.sin(bearing));
+    uniforms.clearAmount.value = text ? 0.9 * smooth(at, 0.6, 0.85) : 0;
     uniforms.bands.value = 0.55 * smooth(at, timing.sun.from, timing.sun.to);
     uniforms.softAmount.value.set(
       smooth(at, softWalls.from, softWalls.to),
@@ -626,13 +686,14 @@ export async function createScene(
     renderer,
     houseLeft,
     resize,
+    keepClear,
     setLevel(next: Level) {
       level = next;
       applyLevel();
       if (layout) resize(layout);
     },
-    lowerSharpness() {
-      setPixelRatio(1);
+    setSharpness(next: Sharpness) {
+      sharpness = next;
       if (layout) resize(layout);
     },
     /** Draws one frame. "at" is the scroll position, "doorAngle" the turn of the house. */
@@ -645,6 +706,7 @@ export async function createScene(
         storedFor = directionAngle(chosen);
         storedSun.update(sunPath.high.bearing - storedFor, sunPath.high.height);
       }
+      placeBands(doorAngle);
       moveCamera(at, doorAngle, layout);
       moveParts(at);
       moveLight(at);

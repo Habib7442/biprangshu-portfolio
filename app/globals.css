@@ -156,6 +156,7 @@
     }
   }
   .walk-panel {
+    background: var(--color-paper);
     padding: var(--spacing-8) max(var(--gutter), (100% - var(--container-content)) / 2);
   }
   [data-walk] {
@@ -186,9 +187,11 @@
         width: min(25rem, var(--walk-panel-room) - var(--left) - var(--spacing-4));
         container-type: inline-size;
         padding: 0;
+        /* Straight on the ground, which the 3D keeps free of shadow here. */
+        background: none;
         p {
-          padding: var(--spacing-6);
-          font-size: min(var(--text-title-phone), 9.2cqw);
+          font-size: min(var(--text-display-phone), 12.2cqw);
+          line-height: var(--leading-title);
         }
       }
     }

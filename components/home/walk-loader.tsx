@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { onDirectionChange } from "@/lib/house/chosen-direction";
+import { watchForNewBuild } from "./new-build";
 
 /** The still page is kept when the visitor or the device asks for less. */
 function wantsStillPage() {
@@ -18,6 +19,7 @@ function wantsStillPage() {
 
 /** Fetches the 3D walk once the page is loaded and quiet, or at the first scroll or tap. */
 export function WalkLoader() {
+  useEffect(watchForNewBuild, []);
   useEffect(() => {
     const section = document.querySelector<HTMLElement>("[data-walk-section]");
     if (!section || wantsStillPage()) return;

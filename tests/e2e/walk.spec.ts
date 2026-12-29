@@ -42,3 +42,29 @@ test("a blocked 3D file leaves the still page working", async ({ page }) => {
   await page.getByRole("button", { name: "South", exact: true }).click();
   await expect(page.getByText("Main door faces south, Dakshin")).toBeVisible();
 });
+
+test("a page brought back from an old tab reloads once after an update", async ({ page }) => {
+  const answer = await page.goto("/");
+  expect(answer!.headers()["cache-control"]).toBe("public, max-age=0, must-revalidate");
+  expect(answer!.headers()["x-build"]).toBeTruthy();
+
+  let loads = 0;
+  page.on("load", () => loads++);
+  const comeBack = () =>
+    page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await comeBack();
+  await page.waitForTimeout(500);
+  expect(loads).toBe(0);
+
+  // From now on the server says that a newer build is live.
+  await page.route("/", (route) =>
+    route.request().method() === "HEAD"
+      ? route.fulfill({ status: 200, headers: { "x-build": "newer" } })
+      : route.continue(),
+  );
+  await comeBack();
+  await expect.poll(() => loads).toBe(1);
+  await comeBack();
+  await page.waitForTimeout(500);
+  expect(loads).toBe(1);
+});

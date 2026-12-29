@@ -40,6 +40,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   const title = find(section, "data-walk-title");
   const skip = find(section, "data-walk-skip");
   const canvas = find(section, "data-walk-canvas") as HTMLCanvasElement;
+  const panel = section.querySelector(".walk-panel p")!;
   const letterButtons = find(section, "data-walk-letters");
   const texts = [...section.querySelectorAll<HTMLElement>("[data-walk-fade]")];
   const question = texts.find((element) => element.dataset.walkFade !== "early")!;
@@ -65,6 +66,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   let scrollLength = 1;
   /** How far a small phone scrolls to see the whole compass, before the walk begins. */
   let lead = 0;
+  let sharpness: "first" | "best" | "low" = "first";
   let titleTravel = 0;
   let phone = false;
   /** The scroll position the picture shows, in pixels. It eases after the real one. */
@@ -128,6 +130,11 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     scene.resize(layout);
     // On desktop the closing text stands in the open ground beside the house, never on it.
     page.style.setProperty("--walk-panel-room", `${Math.round(scene.houseLeft())}px`);
+    // The text stands on the bare ground there, so shadows keep clear of it. This is its place at
+    // the end of the walk, when the foot of the section meets the foot of the picture.
+    const text = panel.getBoundingClientRect();
+    const up = section.getBoundingClientRect().bottom - layout.height;
+    scene.keepClear(phone ? null : new DOMRect(text.x, text.y - up, text.width, text.height));
     // Its place without our own shift, which would otherwise be measured too.
     title.style.transform = "";
     titleTravel = title.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom + 24;
@@ -176,13 +183,18 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   const speed = createSpeedCheck((framesPerSecond) => {
     if (!watchSpeed) return;
+    // Sharpness goes first: it is hard to see, while losing the shadows changes the picture.
+    const struggling = framesPerSecond < 25;
+    if (sharpness !== "low") {
+      sharpness = "low";
+      scene.setSharpness(sharpness);
+      if (!struggling) return;
+    } else if (level === "light" && framesPerSecond < 30) {
+      return rest();
+    }
     if (level === "full") {
       level = "light";
       scene.setLevel(level);
-    } else if (framesPerSecond < 30) {
-      rest();
-    } else {
-      scene.lowerSharpness();
     }
   });
 
@@ -203,6 +215,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
       if (t === 1) turn = null;
     }
 
+    if (y > 0 && sharpness === "first") {
+      sharpness = "best";
+      scene.setSharpness(sharpness);
+    }
     draw();
     listeners.forEach((listener) => listener(seconds));
     if (y !== end || turn) wake();
