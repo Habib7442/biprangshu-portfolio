@@ -142,8 +142,7 @@
    * "on": the canvas replaces the drawing. "still": the drawing is back, but the
    * page keeps its length until the visitor returns to the top.
    */
-  .walk-canvas,
-  .walk-skip {
+  .walk-canvas {
     display: none;
   }
   .walk-panel p {
@@ -312,14 +311,6 @@
   [data-walk="on"] {
     .walk-canvas {
       display: block;
-    }
-    .walk-skip {
-      display: inline-flex;
-      bottom: calc(var(--spacing-button) + var(--spacing-8));
-      @variant md {
-        bottom: var(--spacing-4);
-      }
-      min-height: var(--spacing-tap);
     }
     .compass-drawing {
       visibility: hidden;

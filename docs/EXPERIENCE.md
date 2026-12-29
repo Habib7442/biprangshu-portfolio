@@ -25,7 +25,6 @@ Three things make it his and not a template:
 - On a phone too short to show the whole compass, the page first scrolls normally until the compass and its answer are in view. Only then does the stage hold still and the walk begin, so every direction can be tapped.
 - Scrolling back up plays everything in reverse.
 - Nothing moves by itself. When the visitor stops, the scene stops, and the phone's battery rests.
-- "Skip the walk" sits in the corner from the first scroll and goes to the rate card. Until the rate card is built, it goes to the end of the walk. On phones it appears when the compass letters go, because it would cover one of them. It is also the first link for keyboard and screen reader users.
 - Header, Book button and the phone bar stay available throughout.
 - No sound.
 

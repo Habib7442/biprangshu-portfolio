@@ -22,13 +22,6 @@ export function Hero() {
       {/* data-blue-header makes the header the same colour (see globals.css). */}
       <section data-blue-header data-walk-section className="hero relative">
         <div data-walk-stage className="hero-stage isolate">
-          <a
-            href="#after-walk"
-            data-walk-skip
-            className="walk-skip type-small absolute right-4 z-20 items-center rounded-control bg-paper px-3 font-semibold"
-          >
-            {t("home.skip")}
-          </a>
           <canvas
             data-walk-canvas
             aria-hidden="true"
@@ -67,7 +60,6 @@ export function Hero() {
         </div>
         <Meet />
       </section>
-      <div id="after-walk" tabIndex={-1} className="outline-none" />
       <WalkLoader walk={settings.cinematicHome} />
     </>
   );

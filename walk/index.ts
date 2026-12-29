@@ -38,7 +38,6 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   const content = find(section, "data-walk-content");
   const drawing = find(section, "data-walk-compass");
   const title = find(section, "data-walk-title");
-  const skip = find(section, "data-walk-skip");
   const canvas = find(section, "data-walk-canvas") as HTMLCanvasElement;
   const panel = section.querySelector<HTMLElement>(".walk-panel")!;
   const letterButtons = find(section, "data-walk-letters");
@@ -202,11 +201,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
       fade(element, 1 - (early ? smooth(y, 6, 60) : smooth(at, buttonsFade.from, buttonsFade.to)));
     }
     fade(letterButtons, 1 - smooth(at, lettersSwap.from, lettersSwap.to));
-    // On phones it would cover a letter, so it takes over when the letters go.
-    const skipIn = phone ? smooth(at, lettersSwap.from, lettersSwap.to) : smooth(y, 8, 50);
     fade(panel, 1 - smooth(m, 0, 0.05));
     showMeetText(smooth(m, meetModule.meetTiming.text.from, meetModule.meetTiming.text.to));
-    fade(skip, skipIn * (1 - smooth(at, 0.72, 0.8)));
   }
 
   let meetAsked = false;
@@ -321,7 +317,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   function clearStyles() {
     title.style.transform = "";
     meetText.style.opacity = meetText.style.pointerEvents = "";
-    for (const element of [...texts, letterButtons, skip, panel]) {
+    for (const element of [...texts, letterButtons, panel]) {
       element.style.opacity = "";
       element.style.visibility = "";
     }
