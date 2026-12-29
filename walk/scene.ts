@@ -31,7 +31,7 @@ import {
   livingTiles,
   type Shape,
 } from "@/lib/house/drawing";
-import { furniture, heights, rooms, type Rect } from "@/lib/house/plan";
+import { furniture, heights, house as house2d, rooms, type Rect } from "@/lib/house/plan";
 import type { Level } from "./levels";
 import { flatGeometry, readPalette, type Palette } from "./flat";
 import { cameraCurve, cameraSwing, clamp01, mix, radians, settle, smooth } from "./math";
@@ -44,6 +44,7 @@ import {
 } from "./parts";
 import { bandWidths, createShading } from "./shade";
 import { bush, roundedBox } from "./shapes";
+import { foldedTo, laidPlan, laneEnd, lanePlans, riseAt, windowDistance, type LaneState } from "./lane-path";
 import { drift, lens, sun as sunPath, timing, type CameraPlan } from "./shots";
 import { createStoredSun, softShading } from "./stored";
 
@@ -58,10 +59,16 @@ export type Layout = {
   camera: CameraPlan;
   /** The free height above the text of shot 3. */
   above: number;
+  /** Phones: the free height above the panel of shot 4. */
+  aboveLane: number;
 };
 
 /** Where the bands of shade lie when no text stands in their way, in metres from the house. */
 const bandPlaces = [-12.5, -18.5, 12.6];
+
+/** The same over the paper of shot 4: one crosses it, the others lie on either side. */
+const paperBandPlaces = [2.6, -8.2, 11.5];
+const heroBands = 0.55;
 
 /** "first" is for the flat drawing. It keeps the first frame quick, so the page can answer a tap. */
 type Sharpness = "first" | "best" | "low";
@@ -154,6 +161,24 @@ function buildTiles() {
   return tiles;
 }
 
+/** The plan on the paper. Its floors end under the walls, or their colour would show along the outside. */
+function laidShapes(): Shape[] {
+  const inside = 0.17;
+  const [x, z] = [house2d.x + inside, house2d.z + inside];
+  return houseShapes
+    .filter(({ id }) => id !== "base" && id !== "arrow")
+    .map((shape) =>
+      shape.id.startsWith("floor-")
+        ? {
+            ...shape,
+            lines: shape.lines.map((line) =>
+              line.map(([a, b]) => [Math.min(Math.max(a, x), -x), Math.min(Math.max(b, z), -z)] as const),
+            ),
+          }
+        : shape,
+    );
+}
+
 /** The other floors turn from drawing paper into pale blue tiles. */
 const blueFloors = rooms
   .filter((room) => room.id !== "living")
@@ -185,6 +210,8 @@ export const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
 type MeetModule = typeof import("./meet");
 type Meet = import("./meet").Meet;
 type Arrangement = import("./meet").Arrangement;
+type LaneModule = typeof import("./lane");
+type Lane = import("./lane").Lane;
 const asDrawn: Arrangement = { hidden: [], moved: {} };
 
 export async function createScene(
@@ -203,6 +230,8 @@ export async function createScene(
   });
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  // Only for the factory's front wall in shot 4.
+  renderer.localClippingEnabled = true;
   await pause();
 
   const palette: Palette = readPalette();
@@ -212,6 +241,9 @@ export async function createScene(
   /** Everything that turns with the chosen direction. */
   const house = new Group();
   scene.add(house);
+  /** The house alone, without the lane of shot 4. */
+  const home = new Group();
+  house.add(home);
 
   const trash: { dispose(): void }[] = [renderer];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
@@ -242,24 +274,25 @@ export async function createScene(
     mesh.receiveShadow = true;
     mesh.renderOrder = order;
     parent.add(mesh);
+    return mesh;
   };
   addFlat(scene, flatGeometry(compassShapes, palette, 0), discMaterial, -11);
   addFlat(scene, flatGeometry(ringShapes(), palette, 0), ringMaterial, -8);
   await pause();
-  addFlat(house, flatGeometry(houseShapes.filter((s) => s.layer === "base" && s.id !== "step"), palette, 0), baseMaterial, -7);
+  const underWalls = [addFlat(home, flatGeometry(houseShapes.filter((s) => s.layer === "base" && s.id !== "step"), palette, 0), baseMaterial, -7)];
   await pause();
   // The walls' own caps lie on the floor until they rise. The hairline round a window
   // opening only closes gaps in the SVG. Both would flicker at the foot of a 3D wall.
   const top = houseShapes
     .filter((shape) => (shape.layer === "top" || shape.id === "step") && !/^(wall|window|arrow)/.test(shape.id))
     .map((shape) => (shape.id.startsWith("opening-") ? { ...shape, stroke: undefined } : shape));
-  addFlat(house, flatGeometry(top, palette, 0.008), lineMaterial, -5);
+  underWalls.push(addFlat(home, flatGeometry(top, palette, 0.008), lineMaterial, -5));
   const floorMaterial = keep(
     shading.lambert({ vertexColors: true, depthWrite: false, transparent: true }, "tiles"),
   );
-  addFlat(house, flatGeometry(blueFloors, palette, 0), floorMaterial, -6);
+  addFlat(home, flatGeometry(blueFloors, palette, 0), floorMaterial, -6);
   const arrow = houseShapes.filter((shape) => shape.id === "arrow");
-  addFlat(house, flatGeometry(arrow, palette, 0), discMaterial, -8);
+  addFlat(home, flatGeometry(arrow, palette, 0), discMaterial, -8);
 
   await pause();
   // Compass letters and the marigold circle, which stay with the world.
@@ -294,7 +327,7 @@ export async function createScene(
   await pause();
   await pause();
   const solid = paint();
-  const instances = (geometry: BufferGeometry, count: number, material: Material = solid, parent: Group = house) => {
+  const instances = (geometry: BufferGeometry, count: number, material: Material = solid, parent: Group = home) => {
     const mesh = keep(new InstancedMesh(keep(geometry), material, count));
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -369,6 +402,11 @@ export async function createScene(
   /** Shot 3. It is built once the visitor starts to scroll, so loading the page stays light. */
   let meet: Meet | null = null;
 
+  /** Shot 4, built after shot 3. */
+  let lane: Lane | null = null;
+  /** The 2D plan in one piece. It takes the place of the whole folded house. */
+  let flatPlan: Mesh | null = null;
+
   const sky = new HemisphereLight(0xffffff, 0xffffff, Math.PI);
   const sunLight = new DirectionalLight(0xffffff, Math.PI);
   sunLight.castShadow = true;
@@ -376,7 +414,8 @@ export async function createScene(
   sunLight.shadow.radius = 4;
   sunLight.shadow.normalBias = 0.03;
   sunLight.shadow.bias = -0.0009;
-  Object.assign(sunLight.shadow.camera, { left: -9, right: 9, top: 7, bottom: -6, near: 10, far: 55 });
+  const shadowReach = { left: -9, right: 9, top: 7, bottom: -6, near: 10, far: 55 };
+  Object.assign(sunLight.shadow.camera, shadowReach);
   scene.add(sky, sunLight, sunLight.target);
 
   let level = firstLevel;
@@ -441,7 +480,7 @@ export async function createScene(
   async function buildMeet() {
     await pause();
     if (gone) return;
-    const built = meetModule.buildMeet({ house, palette, shading, solid, keep, instances, place });
+    const built = meetModule.buildMeet({ house: home, palette, shading, solid, keep, instances, place });
     built.draw(0);
     for (const arrangement of built.arrangements) {
       const copy = (mesh: InstancedMesh) => {
@@ -456,6 +495,21 @@ export async function createScene(
     if (layout) built.resize({ ...layout, phone: layout.width < 1024 });
     await prepare();
     if (!gone) meet = built;
+  }
+
+  /** The same for shot 4: until it is done the walk waits at his window. */
+  async function buildLane(module: LaneModule) {
+    await pause();
+    if (gone) return;
+    flatPlan = new Mesh(keep(flatGeometry(laidShapes(), palette, 0.004)), lineMaterial);
+    flatPlan.receiveShadow = true;
+    flatPlan.renderOrder = -4.5;
+    flatPlan.visible = false;
+    home.add(flatPlan);
+    const built = module.buildLane({ house, palette, shading, shade: groundMaterial.color, keep, instances, place });
+    await prepare();
+    if (gone) return;
+    lane = built;
   }
 
   function resize(next: Layout) {
@@ -518,6 +572,16 @@ export async function createScene(
     shading.uniforms.bandsAt.value.fromArray(places);
   }
 
+  /** The hero's bands of morning light again, now over the paper too. */
+  function layBands(amount: number) {
+    const { bands, bandsAt, paperBands } = shading.uniforms;
+    paperBands.value = amount;
+    if (amount === 0) return;
+    bandsFor = "";
+    bandsAt.value.fromArray(paperBandPlaces);
+    bands.value = heroBands * amount;
+  }
+
   /** Where the house's left edge ends up on the stage, in CSS pixels. */
   function houseLeft() {
     if (!layout) return 0;
@@ -563,11 +627,48 @@ export async function createScene(
     Object.assign(report, { height, swing, distance, scale });
   }
 
+  /** Which side of the front door has the better light: 1 is the right of the plan, -1 the left. */
+  function betterSide(doorAngle: number) {
+    const yaw = radians(cameraSwing(doorAngle, 30, sunPath.high.bearing) + doorAngle);
+    return Math.sin(yaw) < 0 ? -1 : 1;
+  }
+
+  /** Shot 4 goes on from his window. It looks from the same side as the hero. */
+  function alongLane(from: ReturnType<Meet["view"]>, { rise, x }: LaneState, doorAngle: number, view: Layout) {
+    const phone = view.width < 1024;
+    const plan = lanePlans[phone ? "phone" : "desktop"];
+    const { free } = view;
+    const down = phone ? view.aboveLane : free.height;
+    const scale = Math.min(free.width / plan.fit.across, down / plan.fit.down);
+    const tan = Math.tan(radians(lens / 2));
+    const distance = view.height / 2 / tan / scale;
+    const end = laneEnd(plan, 180 - betterSide(doorAngle) * plan.beside, distance, tan);
+    const [turn, reach] = [radians(from.yaw), windowDistance];
+    // The same camera, told as a look at the window.
+    const start = { ...from, x: from.x - Math.sin(turn) * reach, z: from.z - Math.cos(turn) * reach, distance: reach };
+    const now = riseAt(start, end, rise);
+    const [h, s] = [radians(now.pitch), radians(now.yaw)];
+    const moved = smooth(rise, 0, 0.9);
+    return {
+      x: now.x + x * smooth(rise, 0, 1) + Math.cos(h) * Math.sin(s) * now.distance,
+      y: now.y + Math.sin(h) * now.distance,
+      z: now.z + Math.cos(h) * Math.cos(s) * now.distance,
+      yaw: now.yaw,
+      pitch: now.pitch,
+      tan: now.tan,
+      place: {
+        x: mix(from.place.x, plan.place.x, moved),
+        y: mix(from.place.y, (plan.place.y * down) / free.height, moved),
+      },
+      away: now.distance,
+    };
+  }
+
   /** Shot 3 goes on from where the hero's camera ends. */
-  function moveInside(m: number, doorAngle: number, view: Layout, drifted: number) {
+  function moveInside(m: number, doorAngle: number, view: Layout, drifted: number, along: LaneState | null) {
     moveCamera(1, doorAngle, view, 1);
     const { free, camera: plan } = view;
-    const { x, y, z, yaw, pitch, tan, place: at } = meet!.view(
+    const inside = meet!.view(
       m,
       {
         yaw: (((report.swing + doorAngle) % 360) + 360) % 360,
@@ -578,6 +679,8 @@ export async function createScene(
       plan.place,
       drifted,
     );
+    const seen = along ? alongLane(inside, along, doorAngle, view) : { ...inside, away: Math.hypot(inside.x, inside.y, inside.z) };
+    const { x, y, z, yaw, pitch, tan, place: at, away } = seen;
     const turn = radians(doorAngle);
     camera.position.set(
       x * Math.cos(turn) - z * Math.sin(turn),
@@ -586,8 +689,7 @@ export async function createScene(
     );
     camera.rotation.set(-radians(pitch), radians(yaw - doorAngle), 0);
     camera.fov = (Math.atan(tan) * 360) / Math.PI;
-    const away = Math.hypot(x, y, z);
-    camera.near = Math.max(0.1, away - 26);
+    camera.near = Math.max(0.1, away - (along ? 45 : 26));
     camera.far = away + 60;
     camera.setViewOffset(
       view.width,
@@ -599,10 +701,10 @@ export async function createScene(
     );
   }
 
-  const riseAt = (at: number) => (start: number, each: number) => settle((at - start) / each);
+  const risen = (at: number) => (start: number, each: number) => settle((at - start) / each);
 
   function movePieces(at: number, { solids: meshes, shutters: panels, arrangement }: (typeof pieces)[number]) {
-    const rise = riseAt(at);
+    const rise = risen(at);
     const { hidden, moved } = arrangement;
     solids.forEach(({ list }, shape) => {
       const mesh = meshes[shape];
@@ -628,7 +730,7 @@ export async function createScene(
   }
 
   function moveParts(at: number) {
-    const rise = riseAt(at);
+    const rise = risen(at);
     movePieces(at, pieces[0]);
 
     caps.forEach((cap, i) => {
@@ -731,7 +833,36 @@ export async function createScene(
     panels.instanceMatrix.needsUpdate = true;
   }
 
-  function moveLight(at: number, m: number) {
+  /** Sun and ground go along the lane. The shadow map moves in whole points, or its edges would crawl. */
+  function followLane(along: LaneState | null, doorAngle: number) {
+    const { target, shadow } = sunLight;
+    const wide = along !== null;
+    const reach = wide ? { ...shadowReach, left: -15, right: 15, top: 12, bottom: -11, near: 5, far: 65 } : shadowReach;
+    if (shadow.camera.left !== reach.left) {
+      Object.assign(shadow.camera, reach);
+      // The points of the wider map are larger, so surfaces need more room to not shade themselves.
+      shadow.normalBias = wide ? 0.07 : 0.03;
+      shadow.bias = wide ? -0.0014 : -0.0009;
+      shadow.camera.updateProjectionMatrix();
+    }
+    const turn = radians(doorAngle);
+    const x = wide ? along.x * smooth(along.rise, 0, 1) : 0;
+    ground.position.set(x * Math.cos(turn), 0, x * Math.sin(turn));
+    target.position.copy(ground.position);
+    if (!wide) return;
+    const [towards, height] = [radians(sunPath.high.bearing), radians(sunPath.high.height)];
+    const across = new Vector3(Math.cos(towards), 0, Math.sin(towards));
+    const flat = new Vector3(Math.sin(towards), 0, -Math.cos(towards));
+    const points = shadow.mapSize.x;
+    const stepAcross = (reach.right - reach.left) / points;
+    const stepAlong = (reach.top - reach.bottom) / points / Math.sin(height);
+    const a = Math.round(target.position.dot(across) / stepAcross) * stepAcross;
+    const b = Math.round(target.position.dot(flat) / stepAlong) * stepAlong;
+    target.position.copy(across.multiplyScalar(a)).add(flat.multiplyScalar(b));
+    sunLight.position.add(target.position);
+  }
+
+  function moveLight(at: number, m: number, stand: number) {
     const amount = 0.35 * smooth(at, 0.18, 0.4) + 0.65 * smooth(at, timing.sun.from, timing.sun.to);
     const climb = smooth(at, 0.35, 0.92);
     const height = radians(mix(sunPath.low.height, sunPath.high.height, climb));
@@ -757,25 +888,26 @@ export async function createScene(
     uniforms.acrossSun.value.set(Math.cos(bearing), Math.sin(bearing));
     uniforms.clearAmount.value = text ? 0.9 * smooth(at, 0.6, 0.85) * (1 - smooth(m, 0, 0.12)) : 0;
     // At eye level the bands on the far ground would only be streaks.
-    uniforms.bands.value = 0.55 * smooth(at, timing.sun.from, timing.sun.to) * (1 - smooth(m, 0.02, 0.18));
+    uniforms.bands.value = heroBands * smooth(at, timing.sun.from, timing.sun.to) * (1 - smooth(m, 0.02, 0.18));
     uniforms.softAmount.value.set(
-      smooth(at, softWalls.from, softWalls.to),
-      smooth(at, softFurniture.from, softFurniture.to),
+      smooth(stand, softWalls.from, softWalls.to),
+      smooth(stand, softFurniture.from, softFurniture.to),
     );
-    uniforms.tileLines.value = smooth(at, floors.from, floors.to);
-    lineMaterial.opacity = 1 - smooth(at, linesFade.from, linesFade.to);
+    uniforms.tileLines.value = smooth(stand, floors.from, floors.to);
+    lineMaterial.opacity = 1 - smooth(stand, linesFade.from, linesFade.to);
     lineMaterial.visible = lineMaterial.opacity > 0;
-    floorMaterial.opacity = smooth(at, floors.from, floors.to);
+    floorMaterial.opacity = smooth(stand, floors.from, floors.to);
     floorMaterial.visible = floorMaterial.opacity > 0;
-    uniforms.storedSunAmount.value = level === "full" ? 0 : smooth(at, 0.5, 0.75);
+    uniforms.storedSunAmount.value = level === "full" ? 0 : Math.min(smooth(at, 0.5, 0.75), smooth(stand, 0.2, 0.7));
   }
 
-  function moveLetters(at: number, chosen: Direction) {
+  function moveLetters(at: number, chosen: Direction, rise: number) {
     const { discFade, ringShow, lettersSwap } = timing;
     const disc = 1 - smooth(at, discFade.from, discFade.to);
     discMaterial.opacity = disc;
     discMaterial.visible = disc > 0;
-    ringMaterial.opacity = 0.82 * smooth(at, ringShow.from, ringShow.to);
+    // The lane takes the ring's place. From inside the house nobody sees it go.
+    ringMaterial.opacity = 0.82 * smooth(at, ringShow.from, ringShow.to) * (1 - smooth(rise, 0, 0.1));
     ringMaterial.visible = ringMaterial.opacity > 0;
     const shown = smooth(at, lettersSwap.from, lettersSwap.to) * disc;
     letterMaterial.opacity = shown;
@@ -802,11 +934,12 @@ export async function createScene(
       if (layout) resize(layout);
     },
     buildMeet,
+    buildLane,
     showPortrait(image: HTMLImageElement) {
       if (meet) renderer.initTexture(meet.showPortrait(image));
     },
-    /** Draws one frame. "at" is the scroll position, "m" the place in shot 3, "drifts" how far the holds after shots 2 and 3 have come, "doorAngle" the turn of the house. */
-    draw(at: number, m: number, drifts: [number, number], doorAngle: number, chosen: Direction) {
+    /** Draws one frame. "at" is the scroll position, "m" the place in shot 3, "drifts" how far the holds after shots 2 and 3 have come, "doorAngle" the turn of the house, "state" the place in shot 4. */
+    draw(at: number, m: number, drifts: [number, number], doorAngle: number, chosen: Direction, state: LaneState) {
       if (!layout) return;
       house.rotation.y = -radians(doorAngle);
       house.updateMatrixWorld();
@@ -817,27 +950,47 @@ export async function createScene(
       }
       placeBands(doorAngle);
       if (!meet) m = 0;
-      if (m > 0) moveInside(m, doorAngle, layout, smooth(drifts[1], 0, 1));
+      const along = lane && meet && state.rise > 0 ? state : null;
+      if (m > 0) moveInside(m, doorAngle, layout, smooth(drifts[1], 0, 1), along);
       else moveCamera(at, doorAngle, layout, smooth(drifts[0], 0, 1));
-      const stage = meet?.stage(m) ?? 0;
+      const stage = along?.asDrawn ? 0 : (meet?.stage(m) ?? 0);
+      const stand = along ? foldedTo(along.move.online) : at;
+      const rise = along?.rise ?? 0;
+      /** Nothing of the house stands any more. */
+      const flat = along !== null && stand <= timing.walls.from;
+      home.visible = !along || Math.abs(along.x) < 34;
       // In shot 3 the house stands as it does at the end of shot 2, so its caps and tiles stay put.
-      if (`${at}` !== partsKey) {
-        partsKey = `${at}`;
-        moveParts(at);
+      if (`${stand}` !== partsKey) {
+        partsKey = `${stand}`;
+        moveParts(stand);
       }
       if (meet && !copiesReady) {
         copiesReady = true;
         pieces.slice(1).forEach((copy) => movePieces(1, copy));
       }
       pieces.forEach((set, i) => {
-        for (const mesh of [...set.solids, set.shutters]) mesh.visible = i === stage;
+        for (const mesh of [...set.solids, set.shutters]) mesh.visible = i === stage && !flat;
       });
-      meet?.draw(m);
-      moveLight(at, m);
-      moveLetters(at, chosen);
+      capMesh.visible = tileMesh.visible = !flat;
+      for (const mesh of underWalls) mesh.visible = !flat;
+      if (flatPlan) flatPlan.visible = flat;
+      const laid = along ? smooth(along.move.online, 0.2, 1) : 0;
+      home.position.x = laidPlan.x * laid;
+      home.scale.set(mix(1, laidPlan.size, laid), 1, mix(1, laidPlan.size, laid));
+      meet?.draw(m, along ? {
+        shuttersShut: smooth(rise, 0, 0.24),
+        doorShut: smooth(rise, 0.1, 0.4) - along.move.home,
+        outdoors: smooth(rise, 0.12, 0.5),
+        asDrawn: along.asDrawn,
+      } : undefined);
+      lane?.draw(state, betterSide(doorAngle), doorAngle);
+      moveLight(at, m, stand);
+      followLane(along, doorAngle);
+      layBands(along ? smooth(along.move.online, 0.4, 1) : 0);
+      moveLetters(at, chosen, rise);
 
       // Nothing that casts a shadow moves after the sun has settled.
-      const key = `${Math.min(at, 0.93)} ${doorAngle} ${meet?.shadowKey(m)}`;
+      const key = `${Math.min(at, 0.93)} ${doorAngle} ${meet?.shadowKey(m)} ${along ? JSON.stringify(along) : ""}`;
       if (level === "full" && key !== shadowKey) {
         shadowKey = key;
         renderer.shadowMap.needsUpdate = true;

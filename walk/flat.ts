@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color } from "three";
 import type { Point, Shape, Token } from "@/lib/house/drawing";
 
 /** Paper in the model is a warm white, not the page's pure white. The rest are mixed from tokens. */
-export type ModelColour = Token | "white" | "linen" | "stone" | "wood" | "leaf" | "clay" | "gap" | "straw" | "model-ground";
+export type ModelColour = Token | "white" | "linen" | "stone" | "wood" | "leaf" | "clay" | "gap" | "straw" | "sage" | "line" | "model-ground";
 export type Palette = Record<ModelColour, Color>;
 
 /** The colours come from the page's own tokens, so they can't drift apart. */
@@ -29,6 +29,10 @@ export function readPalette(): Palette {
     /** The dark behind the slats. */
     gap: read("shutter-deep").multiplyScalar(0.3),
     straw: white.clone().lerp(wood, 0.55),
+    /** The factory's machines. */
+    sage: read("shutter").lerp(white, 0.3),
+    /** The cut edge of the paper. */
+    line: read("line"),
     "model-ground": read("model-ground"),
     leaf: read("model-leaf"),
     clay: read("floor").lerp(wood, 0.45),

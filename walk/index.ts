@@ -1,17 +1,18 @@
 import { getChosenDirection, onDirectionChange } from "@/lib/house/chosen-direction";
 import { defaultDirection, directionAngle, shortTurn } from "@/lib/house/direction";
 import { compass } from "@/lib/house/drawing";
+import { glide, laneReader, stopAt } from "./lane-path";
 import { createSpeedCheck, firstLevel, type Level } from "./levels";
 import { clamp01, smooth } from "./math";
 import { createScene, pause, type Layout, type WalkScene } from "./scene";
 import { cameras, easeRate, shotList, timing, turnSeconds, type ShotName } from "./shots";
-import { createTimeline, fadePanel, waitForPanel } from "./timeline";
+import { createTimeline, fadePanel, waitForPanel, type Span } from "./timeline";
 
 export type WalkView = {
   scene: WalkScene;
   level: () => Level;
   position: () => number;
-  /** Scrolls the page to a place in the walk: 0 to 1 is shots 1 and 2, 1 to 2 is shot 3. */
+  /** Scrolls the page to a place in the walk. Whole numbers are the holds, in order; between them the camera moves. */
   goTo: (at: number) => void;
   onDraw: (listener: (seconds: number) => void) => void;
 };
@@ -43,6 +44,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   const panel = section.querySelector<HTMLElement>(".walk-panel")!;
   const letterButtons = find(section, "data-walk-letters");
   const meetText = find(section, "data-meet-text");
+  const lanePanel = find(section, "data-lane-panel");
+  /** The heading first, then the text of each stop. */
+  const laneTexts = [...lanePanel.querySelectorAll<HTMLElement>("[data-lane-text]")];
+  const laneMarks = [...lanePanel.querySelectorAll("button")];
   const portrait = section.querySelector<HTMLImageElement>("[data-portrait]");
   const texts = [...section.querySelectorAll<HTMLElement>("[data-walk-fade]")];
   const question = texts.find((element) => element.dataset.walkFade !== "early")!;
@@ -79,6 +84,9 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   let at = 0;
   /** The place in shot 3, 0 to 1. */
   let m = 0;
+  /** Until the lane is built the camera waits at his window. */
+  let laneReady = false;
+  let readLane = laneReader(timeline);
   let angle = directionAngle(getChosenDirection() ?? defaultDirection);
   let turn: { from: number; to: number; began: number } | null = null;
   let frame = 0;
@@ -111,6 +119,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     lead = headerHeight - holdAt;
     timeline = createTimeline(shotList, phone ? "phone" : "desktop", tall, lead);
     page.style.setProperty("--walk-after", `${timeline.end - timeline.span("house-hold").start}px`);
+    page.style.setProperty("--meet-after", `${timeline.end - timeline.span("meet-hold").end}px`);
+    readLane = laneReader(timeline);
     // Held higher up, the stage can end above the foot of the screen. The house may not.
     const below = Math.max(0, tall - holdAt - height);
     section.style.height = `${timeline.length + height + below}px`;
@@ -144,6 +154,11 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
         headerHeight -
         meetText.offsetHeight -
         parseFloat(getComputedStyle(meetText.closest(".meet")!).paddingBottom),
+      aboveLane:
+        screenHeight("svh") -
+        headerHeight -
+        lanePanel.offsetHeight -
+        parseFloat(getComputedStyle(lanePanel.closest(".lane")!).paddingBottom),
     };
     scene.resize(layout);
     // On desktop the closing text stands in the open ground beside the house, never on it.
@@ -167,10 +182,17 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     element.style.visibility = amount === 0 ? "hidden" : "";
   }
 
+  const during = (name: ShotName) => () => timeline.span(name);
+  /** The panel of shot 4 comes in over the open roof, and stays to the end of the shot. */
+  const duringLane = (): Omit<Span, "name"> => {
+    const { start, end } = timeline.span("rise");
+    return { start: start + (end - start) * 0.8, end: timeline.end };
+  };
   /** The text of each scene, and the hold in which it shows. Later scenes add a line here. */
-  const panels: { element: HTMLElement; hold: ShotName; shown: number }[] = [
-    { element: panel, hold: "house-hold", shown: 0 },
-    { element: meetText, hold: "meet-hold", shown: 0 },
+  const panels = [
+    { element: panel, hold: during("house-hold"), shown: 0 },
+    { element: meetText, hold: during("meet-hold"), shown: 0 },
+    { element: lanePanel, hold: duringLane, shown: 0 },
   ];
   /** Hidden, a panel can still be read out and reached with the keyboard, but not tapped. */
   function showPanel({ element, shown }: (typeof panels)[number]) {
@@ -182,7 +204,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     let moving = false;
     for (const one of panels) {
       const before = one.shown;
-      one.shown = fadePanel(before, timeline.span(one.hold), target(), y, seconds);
+      one.shown = fadePanel(before, one.hold(), target(), y, seconds);
       if (one.shown !== before) showPanel(one);
       if (one.shown !== before && one.shown % 1 !== 0) moving = true;
     }
@@ -190,6 +212,26 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   }
   const onMeetFocus = () => panels[1].shown < 1 && goTo(2);
   meetText.addEventListener("focusin", onMeetFocus);
+
+  let laneStop = NaN;
+  /** The white panel stays where it is; only the text in it changes (globals.css fades it). */
+  function showStop() {
+    const now = stopAt(timeline, y);
+    if (now === laneStop) return;
+    laneStop = now;
+    laneTexts.forEach((text, i) => text.toggleAttribute("data-shown", i === laneStop + 1));
+    laneMarks.forEach((mark, i) => (i === laneStop ? mark.setAttribute("aria-current", "step") : mark.removeAttribute("aria-current")));
+  }
+  /** The holds of shots 2 and 3 are places 1 and 2, so the first stop is 3. */
+  const goToStop = (i: number) => goTo(3 + i);
+  const onMark = (event: Event) => goToStop(laneMarks.indexOf(event.currentTarget as HTMLButtonElement));
+  laneMarks.forEach((mark) => mark.addEventListener("click", onMark));
+  /** Reaching the link of another stop with the keyboard takes the visitor there. */
+  const onLaneFocus = (event: FocusEvent) => {
+    const i = laneTexts.findIndex((text) => text.contains(event.target as Node)) - 1;
+    if (i >= 0 && i !== laneStop) goToStop(i);
+  };
+  lanePanel.addEventListener("focusin", onLaneFocus);
 
   let groundSet = -1;
   /** The page's own blue is the ground, so the header and the edges never show a seam. */
@@ -203,7 +245,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   function movePage() {
     setGround();
     // Only the panel that is due holds still over the picture; an unseen one costs time to draw.
-    const due = m > 0 ? "meet" : at > 0.5 ? "house" : "";
+    const due = timeline.part("rise", y) > 0 ? "lane" : m > 0 ? "meet" : at > 0.5 ? "house" : "";
     if (due) page.dataset.walkPanel = due;
     else delete page.dataset.walkPanel;
     // The phone bar takes over once the main button has faded.
@@ -226,7 +268,16 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     meetAsked = true;
     await scene.buildMeet();
     meetReady = true;
-    if (!stopped) draw();
+    if (stopped) return;
+    draw();
+    // Its own file. If it can't load, the walk stays at his window and the text still changes.
+    const laneFile = await import("./lane").catch(() => null);
+    if (stopped) return;
+    if (laneFile) await scene.buildLane(laneFile);
+    if (stopped) return;
+    laneReady = true;
+    draw();
+    wake();
   }
 
   let portraitAsked = false;
@@ -246,7 +297,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     movePage();
     buildMeet();
     loadPortrait();
-    scene.draw(at, m, [timeline.part("house-hold", y), timeline.part("meet-hold", y)], angle, getChosenDirection() ?? defaultDirection);
+    scene.draw(at, m, [timeline.part("house-hold", y), timeline.part("meet-hold", y)], angle, getChosenDirection() ?? defaultDirection, readLane(y));
+    showStop();
   }
 
   const speed = createSpeedCheck((framesPerSecond) => {
@@ -277,7 +329,9 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     const end = target();
     const eased = y + (end - y) * (1 - Math.exp(-Math.min(seconds, 0.05) * easeRate));
     let next = Math.abs(end - eased) < 0.4 ? end : eased;
-    for (const { shown, hold } of panels) next = waitForPanel(shown, timeline.span(hold), next);
+    for (const { shown, hold } of panels) next = waitForPanel(shown, hold(), next);
+    next = glide(timeline, y, next, end, seconds);
+    if (!laneReady) next = Math.min(next, Math.max(y, timeline.span("meet-hold").end));
     moveTo(next);
     const fading = movePanels(seconds);
     if (turn) {
@@ -313,13 +367,18 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   let width = window.innerWidth;
   let tall = window.innerHeight;
-  /** 1 and 2 are the middle of the holds that end shots 2 and 3. */
+  /** In the shot list every move is followed by its hold: 1 is the middle of the first hold. */
   function placeOf(to: number) {
     if (to <= 0) return 0;
     const middle = Number.isInteger(to);
-    const name = to < 1 ? "house" : to === 1 ? "house-hold" : to < 2 ? "meet" : "meet-hold";
+    const { name } = shotList[Math.min(middle ? to * 2 - 1 : Math.floor(to) * 2, shotList.length - 1)];
     const { start, end } = timeline.span(name);
     return start + (end - start) * (middle ? 0.5 : to % 1);
+  }
+  function position() {
+    const { name, along } = timeline.find(y);
+    const i = shotList.findIndex((part) => part.name === name);
+    return i % 2 ? (i + 1) / 2 : i / 2 + along;
   }
   function goTo(to: number) {
     window.scrollTo({ top: placeOf(to), behavior: "instant" });
@@ -373,6 +432,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
     meetText.removeEventListener("focusin", onMeetFocus);
+    lanePanel.removeEventListener("focusin", onLaneFocus);
+    laneMarks.forEach((mark) => mark.removeEventListener("click", onMark));
     canvas.removeEventListener("webglcontextlost", rest);
     canvas.style.height = "";
     clearStyles();
@@ -404,7 +465,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   onReady?.({
     scene,
     level: () => level,
-    position: () => at + m,
+    position,
     goTo,
     onDraw: (listener) => listeners.push(listener),
   });

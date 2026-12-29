@@ -62,6 +62,23 @@
     "about": "About Biprangshu",
     "portraitAlt": "Biprangshu Bhattacharjee, vastu consultant"
   },
+  "lane": {
+    "title": "What do you need checked?",
+    "details": "See details",
+    "marks": "Kinds of places",
+    "short": {
+      "home": "Home",
+      "officeShop": "Shop",
+      "factory": "Factory",
+      "plot": "Plot",
+      "online": "Online"
+    },
+    "home": "For a home you live in, rent or are about to buy.",
+    "officeShop": "Seating, counter, entrance and cash desk.",
+    "factory": "Quoted by size after a short form.",
+    "plot": "Before you buy the land or finalise the drawing.",
+    "online": "Send a plan from anywhere, talk on a video call."
+  },
   "notFound": {
     "metaTitle": "Page not found | Biprangshu Bhattacharjee",
     "title": "This room isn't in the plan.",

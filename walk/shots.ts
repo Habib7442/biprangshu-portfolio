@@ -14,6 +14,17 @@ export const shotList = [
   { name: "house-hold", desktop: 0.7, phone: 1.15 },
   { name: "meet", desktop: 1.6, phone: 1.3 },
   { name: "meet-hold", desktop: 0.85, phone: 1.2 },
+  // Shot 4 keeps one panel on the screen, so its holds may be shorter than a swipe.
+  { name: "rise", desktop: 0.5, phone: 0.6 },
+  { name: "home-hold", desktop: 0.5, phone: 0.6 },
+  { name: "to-shop", desktop: 0.24, phone: 0.28 },
+  { name: "shop-hold", desktop: 0.5, phone: 0.6 },
+  { name: "to-factory", desktop: 0.23, phone: 0.28 },
+  { name: "factory-hold", desktop: 0.5, phone: 0.6 },
+  { name: "to-plot", desktop: 0.23, phone: 0.28 },
+  { name: "plot-hold", desktop: 0.5, phone: 0.6 },
+  { name: "to-online", desktop: 0.3, phone: 0.56 },
+  { name: "online-hold", desktop: 0.5, phone: 0.6 },
 ] as const;
 export type ShotPart = (typeof shotList)[number];
 export type ShotName = ShotPart["name"];

@@ -37,6 +37,8 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
     /** Soft bands of shade lying along the sun, as if it came in through a tall window. */
     acrossSun: { value: new Vector2(1, 0) },
     bands: { value: 0 },
+    /** The same bands over the sheet of paper in shot 4. */
+    paperBands: { value: 0 },
     /** Where the bands lie, in metres across the sun. */
     bandsAt: { value: new Vector3() },
     /** Text on the ground: its middle and half its size in canvas points. No shadow falls there. */
@@ -70,6 +72,16 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
     }
   `;
   const storedStart = /* glsl */ `
+    uniform vec2 acrossSun;
+    uniform vec3 bandsAt;
+    varying vec2 vGround;
+    float band(float at, float middle, float wide) {
+      return smoothstep(-0.7, 0.7, wide - abs(at - middle));
+    }
+    float windowShade() {
+      float at = dot(vGround, acrossSun);
+      return max(band(at, bandsAt.x, ${bandWidths[0]}), max(band(at, bandsAt.y, ${bandWidths[1]}), band(at, bandsAt.z, ${bandWidths[2]})));
+    }
     uniform sampler2D softShade;
     uniform vec2 softAmount;
     uniform vec3 softTint;
@@ -86,6 +98,7 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
   const fragmentStart = /* glsl */ `
     ${storedStart}
     ${roomLight}
+    uniform float paperBands;
     uniform float sunRise;
     uniform float tileLines;
     float softShading() {
@@ -164,6 +177,7 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
           // Worked out only when it shows, or the hero would pay for it too.
           if ( room.x > 0.0 ) outgoingLight = mix( outgoingLight, roomPaint( diffuseColor.rgb ) * roomLight( vHouse, normalize( vHouseNormal ), whiteness( diffuseColor.rgb ) ) + 0.6 * totalEmissiveRadiance, inRoom( vHouse ) );
           outgoingLight *= mix( softTint, vec3( 1.0 ), softShading() );
+          if ( paperBands > 0.0 && vHouse.y < 0.6 ) outgoingLight *= mix( vec3( 1.0 ), vec3( 0.66, 0.74, 0.88 ), paperBands * windowShade() );
 #include <opaque_fragment>`,
         );
     };
@@ -171,20 +185,10 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
   }
 
   const bandStart = /* glsl */ `
-    uniform vec2 acrossSun;
     uniform float bands;
     uniform vec2 topEdge;
-    uniform vec3 bandsAt;
     uniform vec4 clear;
     uniform float clearAmount;
-    varying vec2 vGround;
-    float band(float at, float middle, float wide) {
-      return smoothstep(-0.7, 0.7, wide - abs(at - middle));
-    }
-    float windowShade() {
-      float at = dot(vGround, acrossSun);
-      return max(band(at, bandsAt.x, ${bandWidths[0]}), max(band(at, bandsAt.y, ${bandWidths[1]}), band(at, bandsAt.z, ${bandWidths[2]})));
-    }
     float besideText() {
       float away = length(max(abs(gl_FragCoord.xy - clear.xy) - clear.zw, 0.0));
       return 1.0 - clearAmount * (1.0 - smoothstep(0.0, topEdge.y, away));

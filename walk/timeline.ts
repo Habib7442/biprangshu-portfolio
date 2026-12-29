@@ -33,18 +33,19 @@ export function createTimeline(list: readonly ShotPart[], device: "desktop" | "p
   };
 }
 
-const within = ({ start, end }: Span, y: number) => y >= start - 1 && y <= end + 1;
+type Stretch = Pick<Span, "start" | "end">;
+const within = ({ start, end }: Stretch, y: number) => y >= start - 1 && y <= end + 1;
 
 /**
  * One frame of a panel's fade. It shows while both the page and the camera, which follows
  * the page a moment later, are inside its hold. A quick swipe past it shows nothing.
  */
-export function fadePanel(shown: number, hold: Span, scroll: number, camera: number, seconds: number) {
+export function fadePanel(shown: number, hold: Stretch, scroll: number, camera: number, seconds: number) {
   const towards = within(hold, scroll) && within(hold, camera) ? 1 : -1;
   return clamp01(shown + (towards * seconds) / fadeSeconds);
 }
 
 /** The camera waits at the edge of a hold until its panel has gone. */
-export function waitForPanel(shown: number, hold: Span, camera: number) {
+export function waitForPanel(shown: number, hold: Stretch, camera: number) {
   return shown > 0 ? Math.min(Math.max(camera, hold.start), hold.end) : camera;
 }

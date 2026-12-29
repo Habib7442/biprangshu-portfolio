@@ -48,6 +48,10 @@ export type Arrangement = {
   moved: Record<string, { x: number; z: number }>;
 };
 
+/** How far shot 4 has shut his window and the front door, and gone back into the real sun. */
+export type Leave = { shuttersShut: number; doorShut: number; outdoors: number; asDrawn: boolean };
+const staying: Leave = { shuttersShut: 0, doorShut: 0, outdoors: 0, asDrawn: false };
+
 type Tools = {
   house: Group;
   palette: Palette;
@@ -141,6 +145,7 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
   ].map(({ hinge, side }) => {
     // Bright daylight behind closed slats. Folded open it is the dark between them.
     const behind = keep(new MeshBasicMaterial({ color: palette["wall-soft"] }));
+    const panels: Mesh[] = [];
     const leaf = (parent: Group) => {
       const mesh = instances(box(), 4 + slats, wood, parent);
       const middle = (side * leafWide) / 2;
@@ -169,6 +174,7 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
       sheet.scale.set(1, leafTall - edge * 2, leafWide - edge * 2);
       sheet.position.set(leafThick / 2 - 0.004, leafTall / 2, middle);
       parent.add(sheet);
+      panels.push(sheet);
     };
     const first = new Group();
     first.position.set(front - leafThick / 2 - 0.012, sill + 0.006, hinge);
@@ -183,7 +189,7 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
     shifted.position.x = -pin;
     second.add(shifted);
     leaf(shifted);
-    return { first, second, side, behind };
+    return { first, second, side, behind, panels };
   });
 
   // Plain wall blue behind him, wide enough to fill the window from every place on the way.
@@ -272,25 +278,29 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
     ] as Arrangement[],
     /** Changes whenever something that throws a shadow has moved. */
     shadowKey: (m: number) => (m > 0 ? doorTurn(m).toFixed(1) + (m >= meetTiming.windowSwap) : ""),
-    /** Everything but the camera. */
-    draw(m: number) {
-      const active = m > 0;
+    /** Everything but the camera. "leave" is how the room is left in shot 4. */
+    draw(m: number, leave: Leave = staying) {
+      const active = m > 0 && !leave.asDrawn;
       door.visible = active;
-      door.rotation.y = radians(doorTurn(m));
-      wall.visible = outsideGroup.visible = m >= meetTiming.windowSwap;
+      door.rotation.y = radians(doorTurn(m) + 90 * leave.doorShut);
+      wall.visible = active && m >= meetTiming.windowSwap;
+      // From above one would look over the wall at the back of his picture.
+      outsideGroup.visible = wall.visible && leave.shuttersShut < 1;
       const { roomLight, leftShutter, rightShutter, doorOpens } = meetTiming;
-      const open = [leftShutter, rightShutter].map(({ from: a, to: b }) => smooth(m, a, b));
+      const open = [leftShutter, rightShutter].map(({ from: a, to: b }) => smooth(m, a, b) * (1 - leave.shuttersShut));
       const widest = meetPlans[layout?.phone ? "phone" : "desktop"].shutters;
-      shutters.forEach(({ first, second, side, behind }, i) => {
+      shutters.forEach(({ first, second, side, behind, panels }, i) => {
+        // Seen from outside, shut slats would let thin lines of sun through onto the shadow of the house.
+        for (const panel of panels) panel.castShadow = leave.shuttersShut > 0;
         const { swing, fold } = shutterFold(open[i], widest);
         first.rotation.y = -side * radians(swing);
         second.rotation.y = side * radians(fold);
         behind.color.lerpColors(palette["wall-soft"], palette["shutter-deep"], smooth(open[i], 0.1, 0.6));
       });
       const { room, softShade } = shading.uniforms;
-      softShade.value = m >= meetTiming.windowSwap ? movedShade : drawnShade;
+      softShade.value = wall.visible ? movedShade : drawnShade;
       room.value.set(
-        smooth(m, roomLight.from, roomLight.to),
+        smooth(m, roomLight.from, roomLight.to) * (1 - leave.outdoors),
         smooth(m, doorOpens.from, doorOpens.to),
         open[0],
         open[1],

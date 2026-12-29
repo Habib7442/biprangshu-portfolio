@@ -2,7 +2,7 @@
 
 How the 3D home page looks, moves, loads and falls back. Page content is in `PRD.md` 9.1; colours and type in `DESIGN.md`.
 
-Shots 1 and 2 are built. Their camera positions and timings live in `walk/shots.ts`, tuned by eye on a computer but not yet on a real phone. For shots 3 to 6 the values here are starting values. The limits in section 7 are fixed.
+Shots 1 to 3 are built, and shot 4 in part. Their camera positions and timings live in `walk/shots.ts`, tuned by eye on a computer but not yet on a real phone. For shots 5 and 6 the values here are starting values. The limits in section 7 are fixed.
 
 ## 1. The idea
 
@@ -45,7 +45,11 @@ Length is how far the visitor scrolls, in screen heights. The numbers are in `sh
 | Hold: "Homes, shops, factories and plots..." | 0.7 | 1.15 |
 | Shot 3: Meet Biprangshu | 1.6 | 1.3 |
 | Hold: "Meet Biprangshu", with a button | 0.85 | 1.2 |
-| **Built so far** | **5.55** | **5.65** |
+| Shot 4: out of the house | 0.5 | 0.6 |
+| Five holds of | 0.5 | 0.6 |
+| Three moves along the lane, together | 0.7 | 0.84 |
+| Back to the house, which folds | 0.3 | 0.56 |
+| **Built so far** | **9.55** | **10.65** |
 
 Later shots add their own length and a hold for each text panel. Their lengths below do not include the holds.
 
@@ -87,14 +91,23 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **No photo:** the shutters open to plain blue and the page shows the text only. Never use a stand-in person.
 - **Still version:** the flat shuttered window beside the same text, on the same sides.
 
-### Shot 4: What do you need checked? (desktop 2.0, phone 1.5)
-- **See:** the camera lifts out through the open top of the house and glides along a small lane. It slows at each stop:
-  1. **Home:** the house we just left.
-  2. **Shop:** one room open to the lane, counter, shelves, a striped awning in shutter green.
-  3. **Factory:** a long shed with a sawtooth roof, a row of machines, crates.
-  4. **Plot:** empty land with a dashed boundary, two trees and a measuring tape. The outline of a house draws itself on the ground.
-  5. **Online:** the camera returns to the house. It folds flat into its plan and slides onto a sheet of paper beside a phone.
-- **Text:** one short panel per stop: name, one line, link. On phones the panel sits in the bottom third.
+### Shot 4: What do you need checked? (desktop 4.0, phone 5.0, holds included)
+Built: the camera path, the panel and the online stop. The shop, factory and plot are still plain blocks. `docs/reference/lane-look.png` is the target for them; it is never shown on the site.
+
+- **Out of the room:** his shutters close, then the camera pulls back and rises through the open top of the house in one curve, to a three-quarter view from 28 degrees (phones 30) and 22 degrees beside the front. It never changes height, angle or lens after that. A unit test keeps it clear of the walls.
+- **The lane** runs in front of the buildings and turns with the house, so all 8 directions work. The camera only slides along it, eases down at each stop and almost rests. It looks from the side of the door with the better morning light, as in shot 2.
+- **One movement for each stop:**
+  1. **Home:** the house we just left. The front door opens.
+  2. **Shop:** open front, counter, shelves. The green striped awning rolls out.
+  3. **Factory:** a long shed with a sawtooth roof, machines and crates. The front wall slides down into the ground.
+  4. **Plot:** a dashed boundary, two trees and a measuring tape. Our own floor plan draws itself on the ground.
+  5. **Online:** the camera glides back while the lane fades out. The house folds flat into its plan on a sheet of paper, beside a phone.
+- **The online stop** (`walk/table.ts`) has the light of the hero: the same bands of morning light, now over paper and ground, and a soft deep-blue shade round the paper and the phone. The plan ends at 80% of its size, so the paper has a margin and the phone has room while the camera stays where it is. Once it is flat the whole house is hidden and one clean drawing takes its place. The phone shows a plain head-and-shoulders shape and a red button: never a real face, logo or text. Shot 5 begins with this sheet.
+- **Furniture:** the drawn furniture and window come back while the house is far out of sight.
+- **Speed:** a quick scroll or a tap on a far stop can't make the camera race: each move takes about a second, the way back almost two (`moveSeconds` in `walk/lane-path.ts`).
+- **Text:** one white panel that stays in its place, on the left on desktop and above the phone bar on phones. The heading shows on the way out, then the text of each stop. Only the text changes, in 200ms. Holds here are shorter than a swipe, which is fine because the panel never leaves.
+- **Stop words:** Home, Shop, Factory, Plot, Online in one row under the text. The current one is bold with a marigold line. Each is a button with a tap area of at least 44px, and takes the visitor to its stop.
+- **Still version:** the five services as rooms of one plan (`DESIGN.md`, Service rooms), with the same texts and links.
 
 ### Shot 5: The report (1.0)
 - **See:** the sheet from above. Plain pencil circles and lines draw themselves on the plan. No readable advice, because that would be inventing his.
@@ -170,7 +183,7 @@ Everything sits in one group that turns with the chosen direction, including the
 | Sharpness of the first, flat frame | 1.5 to 1.75 | 1.25 |
 | Sharpness after a slow-down | desktop 1.25, phones 1.5 | same |
 | Shadow map | one, 1024px | none |
-| 3D code, compressed | 165 KB in two files, both after the page has loaded | same |
+| 3D code, compressed | 165 KB in three files, all after the page has loaded | same |
 | Pictures for the walk | portrait only, 80 KB | same |
 
 Measured on Dec 26, 2026 with version 0.188 of three.js: the parts needed come to about 115 KB compressed. React Three Fiber, GSAP and a smooth-scroll library would have brought the total to about 257 KB, so they are left out. Scroll reading, easing and the shot list need only a small amount of our own code.
@@ -179,7 +192,7 @@ Loading order:
 1. HTML, fonts and the 2D plan. The page is complete and usable.
 2. After the page has loaded and the browser is idle, or at the first scroll or compass tap, fetch the 3D file.
 3. Build the scene out of sight, draw one frame, then swap it in for the 2D plan at the same position. Build it in short steps with a pause between them, so a slow phone can still answer a tap.
-4. When the visitor starts to scroll, build the room for shot 3, also in short steps. Until then it costs nothing.
+4. When the visitor starts to scroll, build the room for shot 3, also in short steps. Then fetch and build shot 4. Until then they cost nothing, and the walk waits at the end of the shot before.
 5. Fetch the portrait only when the walk is close to shot 3, or, in the still version, when the window is close to the screen. Until it arrives the window shows plain blue.
 
 If the hero no longer fills the screen when the 3D is ready, for example after reloading further down, the still version stays, so the page never moves under the visitor.
@@ -210,7 +223,7 @@ Rules that keep it smooth:
 
 ## 10. Done when
 
-Tick a line only when it is true for every shot. Tests so far cover shots 1 to 3 on a computer.
+Tick a line only when it is true for every shot. Tests so far cover shots 1 to 4 on a computer.
 
 - [ ] The change from 2D drawing to 3D can't be seen.
 - [ ] All 8 directions work in every shot: the door is lit differently, nothing goes through a wall, and the portrait is well lit in each.
