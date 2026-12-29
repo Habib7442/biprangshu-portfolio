@@ -179,7 +179,13 @@ function buildTiles() {
   return { tiles, size: { w: cell.w - 0.03, d: cell.d - 0.03 } };
 }
 
-export function createScene(
+/**
+ * Lets the browser answer a tap or a scroll before the next piece of work.
+ * Building everything at once would freeze a slow phone for about a second.
+ */
+export const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
+
+export async function createScene(
   canvas: HTMLCanvasElement,
   firstLevel: Level,
   letters: string[],
@@ -194,6 +200,7 @@ export function createScene(
   });
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  await pause();
 
   const palette: Palette = readPalette();
   const scene = new Scene();
@@ -220,7 +227,9 @@ export function createScene(
     parent.add(mesh);
   };
   addFlat(scene, flatGeometry(compassShapes, palette, 0), -10);
+  await pause();
   addFlat(house, flatGeometry(houseShapes.filter((s) => s.layer === "base"), palette, 0), -7);
+  await pause();
   // The walls' own caps lie on the floor until they rise. The hairline round a window
   // opening only closes gaps in the SVG. Both would flicker at the foot of a 3D wall.
   const top = houseShapes
@@ -228,6 +237,7 @@ export function createScene(
     .map((shape) => (shape.id.startsWith("opening-") ? { ...shape, stroke: undefined } : shape));
   addFlat(house, flatGeometry(top, palette, 0.008), -5);
 
+  await pause();
   // Compass letters and the marigold circle, which stay with the world.
   const chip = new Mesh(
     keep(new CircleGeometry(0.045 * compass.disc * 2, 48)),
@@ -255,6 +265,7 @@ export function createScene(
   ground.renderOrder = -11;
   scene.add(ground);
 
+  await pause();
   const wallContact = contactShadow(wallContacts, 0.5, 0.2, palette["neel-deep"]);
   const furnitureContact = contactShadow(furnitureContacts, 0.2, 0.32, palette["neel-deep"]);
   for (const { mesh, material } of [wallContact, furnitureContact]) {
@@ -263,6 +274,7 @@ export function createScene(
     house.add(mesh);
   }
 
+  await pause();
   const solid = paint();
   const instances = (geometry: BufferGeometry, count: number, material: Material = solid) => {
     const mesh = keep(new InstancedMesh(keep(geometry), material, count));
@@ -313,6 +325,7 @@ export function createScene(
   capMesh.castShadow = false;
   caps.forEach((cap, i) => capMesh.setColorAt(i, palette[cap.colour]));
 
+  await pause();
   const { tiles, size: tileSize } = buildTiles();
   const tileMesh = instances(
     standing(new BoxGeometry(1, 1, 1)),
@@ -366,6 +379,14 @@ export function createScene(
     shadowKey = "";
   }
   applyLevel();
+
+  // Prepares the graphics programs one by one, so the first frame has nothing left to wait for.
+  const drawn = [...house.children, ...scene.children].filter((child) => child instanceof Mesh);
+  for (const mesh of drawn) {
+    await pause();
+    await renderer.compileAsync(mesh, camera, scene);
+  }
+  await pause();
 
   function resize(next: Layout) {
     layout = next;
@@ -564,4 +585,4 @@ export function createScene(
   };
 }
 
-export type WalkScene = ReturnType<typeof createScene>;
+export type WalkScene = Awaited<ReturnType<typeof createScene>>;

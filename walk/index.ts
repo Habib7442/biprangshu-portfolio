@@ -3,7 +3,7 @@ import { defaultDirection, directionAngle, shortTurn } from "@/lib/house/directi
 import { compass } from "@/lib/house/drawing";
 import { createSpeedCheck, firstLevel, type Level } from "./levels";
 import { clamp01, doorEndsLeft, smooth } from "./math";
-import { createScene, type Layout, type WalkScene } from "./scene";
+import { createScene, pause, type Layout, type WalkScene } from "./scene";
 import { cameras, easeRate, timing, turnSeconds, walkLength } from "./shots";
 
 export type WalkView = {
@@ -49,7 +49,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   const letters = [...letterButtons.querySelectorAll("button")].map((b) => b.textContent!.trim());
   let level = firstLevel();
-  const scene = createScene(canvas, level, letters, getComputedStyle(document.body).fontFamily);
+  await pause();
+  const scene = await createScene(canvas, level, letters, getComputedStyle(document.body).fontFamily);
 
   // Let the line drawing finish, and any turn the visitor has just started.
   await Promise.allSettled(drawing.getAnimations({ subtree: true }).map((a) => a.finished));

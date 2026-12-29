@@ -140,7 +140,7 @@ Measured on Dec 26, 2026 with version 0.188 of three.js: the parts needed come t
 Loading order:
 1. HTML, fonts and the 2D plan. The page is complete and usable.
 2. After the page has loaded and the browser is idle, or at the first scroll or compass tap, fetch the 3D file.
-3. Build the scene out of sight, draw one frame, then swap it in for the 2D plan at the same position.
+3. Build the scene out of sight, draw one frame, then swap it in for the 2D plan at the same position. Build it in short steps with a pause between them, so a slow phone can still answer a tap.
 
 Rules that keep it smooth:
 - Draw only when something changed. Stop fully when the stage is off screen or the tab is hidden.
