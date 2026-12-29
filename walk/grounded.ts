@@ -11,14 +11,16 @@ type Options = {
   walls: Rect[][];
   /** What stands on the floor. */
   items: Rect[];
+  /** Covered ground that no sun reaches. */
+  roof?: Rect;
   height: number;
   shading: Shading;
   shade: Color;
   keep: <T extends { dispose(): void }>(thing: T) => T;
 };
 
-export function groundBuilding({ group, walls, items, height, shading, shade, keep }: Options) {
-  const stored = createStoredSun(walls.flat(), height);
+export function groundBuilding({ group, walls, items, roof, height, shading, shade, keep }: Options) {
+  const stored = createStoredSun([...walls.flat(), ...(roof ? [roof] : [])], height);
   const toHouse = new Matrix4();
   const own = {
     toHouse: { value: toHouse },
@@ -30,7 +32,8 @@ export function groundBuilding({ group, walls, items, height, shading, shade, ke
   const patchMaterial = keep(shading.ground(shade, { ...own, bands: { value: 0 } }));
   const patch = new Mesh(keep(new PlaneGeometry(storedReach * 2 - 1, storedReach * 2 - 1).rotateX(-Math.PI / 2)), patchMaterial);
   patch.receiveShadow = false;
-  patch.renderOrder = -11.5;
+  // After the lane, or the stored shadow would stop at its edge.
+  patch.renderOrder = -10.5;
   group.add(patch);
 
   let storedFor = NaN;
@@ -43,7 +46,8 @@ export function groundBuilding({ group, walls, items, height, shading, shade, ke
       patchMaterial.opacity = opacity;
       if (!light || storedFor === doorAngle) return;
       storedFor = doorAngle;
-      stored.update(sun.high.bearing - doorAngle, sun.high.height);
+      // The factory is mirrored for a camera on the other side, and the sun is seen from inside it.
+      stored.update((sun.high.bearing - doorAngle) * group.scale.x, sun.high.height);
     },
   };
 }

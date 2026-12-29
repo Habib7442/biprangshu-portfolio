@@ -3,22 +3,15 @@ import type { Rect } from "@/lib/house/plan";
 import { builder } from "./build";
 import type { ModelColour, Palette } from "./flat";
 import { frontLine as front } from "./lane-path";
+import { bandOut, buildShell, shellWalls } from "./shell";
 
-const half = 3.6;
-const back = 1.95;
-const tall = 3.05;
-const wall = 0.32;
-/** The open front ends under this beam. */
-const beam = 2.5;
+const shell = { half: 3.6, back: 1.95, tall: 3.05, wall: 0.32, beam: 2.5 };
+const { half, back, tall, wall } = shell;
 const counter = { x0: -1.35, x1: 2.75, z0: front + 0.85, z1: front + 1.5, tall: 0.95 };
 const shelves = { x: 2.95, deep: 0.46, rows: [0.12, 0.76, 1.4, 2.04] };
 
 export const shopHeight = tall;
-export const shopWalls: Rect[][] = [
-  [{ x: -half, z: front, w: wall, d: back - front }],
-  [{ x: half - wall, z: front, w: wall, d: back - front }],
-  [{ x: -half, z: back - wall, w: half * 2, d: wall }],
-];
+export const shopWalls = shellWalls(shell);
 export const shopItems: Rect[] = [
   { x: counter.x0, z: counter.z0, w: counter.x1 - counter.x0, d: counter.z1 - counter.z0 },
   { x: -shelves.x, z: back - wall - shelves.deep, w: shelves.x * 2, d: shelves.deep },
@@ -28,10 +21,7 @@ export const shopItems: Rect[] = [
 export function shop(palette: Palette) {
   const b = builder(palette);
   const inner = half - wall;
-  b.box(-half, -inner, 0, tall, front, back, "white");
-  b.box(inner, half, 0, tall, front, back, "white");
-  b.box(-inner, inner, 0, tall, back - wall, back, "white");
-  b.box(-inner, inner, beam, tall, front, front + wall, "white");
+  buildShell(b, shell);
 
   // Blue wall tops, a hair wider than the wall, as on the house.
   const [a, top] = [0.008, tall + 0.012];
@@ -40,17 +30,8 @@ export function shop(palette: Palette) {
   b.box(-half - a, -inner + a, tall, top, front + wall, back - wall, "neel");
   b.box(inner - a, half + a, tall, top, front + wall, back - wall, "neel");
 
-  // The red band, on the outside only.
-  const [t, band] = [0.025, 0.3];
-  b.box(-half - t, -half, 0, band, front - t, back + t, "floor");
-  b.box(half, half + t, 0, band, front - t, back + t, "floor");
-  b.box(-half, half, 0, band, back, back + t, "floor");
-  b.box(-half, -inner, 0, band, front - t, front, "floor");
-  b.box(inner, half, 0, band, front - t, front, "floor");
-
-  // Pale blue floor and one wide step.
-  b.box(-inner, inner, 0, 0.03, front, back - wall, "wall");
-  b.box(-half, half, 0, 0.12, front - 0.6, front - t, "stone");
+  // One wide step.
+  b.box(-half, half, 0, 0.12, front - 0.6, front - bandOut, "stone");
 
   // The counter leaves a way in beside it.
   const { x0, x1, z0, z1 } = counter;

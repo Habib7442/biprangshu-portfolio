@@ -92,14 +92,14 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **Still version:** the flat shuttered window beside the same text, on the same sides.
 
 ### Shot 4: What do you need checked? (desktop 4.0, phone 5.0, holds included)
-Built: the camera path, the panel, the shop and the online stop. The factory and plot are still plain blocks. `docs/reference/lane-look.png` is the target for them; it is never shown on the site.
+Built: the camera path, the panel, the shop, the factory and the online stop. The plot is still plain blocks. `docs/reference/lane-look.png` is the target for it; it is never shown on the site.
 
 - **Out of the room:** his shutters close, then the camera pulls back and rises through the open top of the house in one curve, to a three-quarter view from 28 degrees (phones 30) and 22 degrees beside the front. It never changes height, angle or lens after that. A unit test keeps it clear of the walls.
 - **The lane** runs in front of the buildings and turns with the house, so all 8 directions work. The camera only slides along it, eases down at each stop and almost rests. It looks from the side of the door with the better morning light, as in shot 2.
 - **One movement for each stop:**
   1. **Home:** the house we just left. The front door opens.
   2. **Shop:** open front, wooden counter with a cash box, shelves with a few plain boxes. Its top is open like the house's, or the shelves could not be seen from the camera (the reference has a roof). The green striped awning with round scallops rolls out.
-  3. **Factory:** a long shed with a sawtooth roof, machines and crates. The front wall slides down into the ground.
+  3. **Factory:** a long shed with a sawtooth roof, four copies of one muted green machine, and plain crates with one line across. The tall roof windows face the camera from either side. The front wall slides down into the ground.
   4. **Plot:** a dashed boundary, two trees and a measuring tape. Our own floor plan draws itself on the ground.
   5. **Online:** the camera glides back while the lane fades out. The house folds flat into its plan on a sheet of paper, beside a phone.
 - **The online stop** (`walk/table.ts`) has the light of the hero: the same bands of morning light, now over paper and ground, and a soft deep-blue shade round the paper and the phone. The plan ends at 80% of its size, so the paper has a margin and the phone has room while the camera stays where it is. Once it is flat the whole house is hidden and one clean drawing takes its place. The phone shows a plain head-and-shoulders shape and a red button: never a real face, logo or text. Shot 5 begins with this sheet.

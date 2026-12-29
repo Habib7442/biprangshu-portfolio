@@ -17,6 +17,7 @@ import type { Point, Shape } from "@/lib/house/drawing";
 import { solidRects, walls } from "@/lib/house/plan";
 import { builder } from "./build";
 import { flatGeometry, type Palette } from "./flat";
+import { doorTall, factory, factoryDoor, factoryHeight, factoryItems, factoryRoof, factoryWalls } from "./factory";
 import { frontLine, lane, places, type LaneState } from "./lane-path";
 import { mix } from "./math";
 import type { Shading } from "./shade";
@@ -38,8 +39,6 @@ type Tools = {
 
 /** Metres from the middle of a plot in which it can be seen. */
 const inSight = 34;
-const wall = 0.3;
-const band = 0.3;
 
 const rect = (id: string, x0: number, x1: number, z0: number, z1: number, fill: Shape["fill"]): Shape => ({
   id,
@@ -48,66 +47,6 @@ const rect = (id: string, x0: number, x1: number, z0: number, z1: number, fill: 
   fill,
   layer: "base",
 });
-
-const shed = { half: 5.7, back: 3.75, tall: 3.3, teeth: 4, ridge: 1.9 };
-
-function factory(palette: Palette) {
-  const b = builder(palette);
-  const { half, back, tall, teeth, ridge } = shed;
-  const front = frontLine;
-  b.box(-half, -half + wall, 0, tall, front, back, "white");
-  b.box(half - wall, half, 0, tall, front, back, "white");
-  b.box(-half + wall, half - wall, 0, tall, back - wall, back, "white");
-  b.box(-half + wall, half - wall, tall - 0.3, tall, front, front + wall, "white");
-  b.box(-half + wall, half - wall, -0.02, 0.04, front, back - wall, "stone");
-  const t = 0.025;
-  b.box(-half - t, -half, 0, band, front - t, back + t, "floor");
-  b.box(half, half + t, 0, band, front - t, back + t, "floor");
-  b.box(-half, -half + wall, 0, band, front - t, front, "floor");
-  b.box(half - wall, half, 0, band, front - t, front, "floor");
-
-  // Each tooth climbs towards the side of the camera and ends in its tall window.
-  const wide = (half * 2) / teeth;
-  for (let i = 0; i < teeth; i++) {
-    const x0 = -half + i * wide;
-    const top = x0 + wide - 0.35;
-    b.slab([[x0, tall], [x0 + wide, tall], [top, tall + ridge]], front, back, "white");
-    // Blue along the roof's edges and the ridge.
-    const e = 0.13;
-    const [dx, dy] = [top - x0, ridge];
-    const long = Math.hypot(dx, dy);
-    const [nx, ny] = [(-dy / long) * e, (dx / long) * e];
-    for (const [z0, z1] of [[front - 0.04, front + 0.2], [back - 0.2, back + 0.04]]) {
-      b.slab([[x0, tall], [top, tall + ridge], [top + nx, tall + ridge + ny], [x0 + nx, tall + ny]], z0, z1, "neel");
-    }
-    b.box(top - 0.2, top + 0.05, tall + ridge - 0.05, tall + ridge + e, front - 0.04, back + 0.04, "neel");
-    // Glass, with bars later.
-    const at = (y: number, out: number) => mix(x0 + wide, top, y / ridge) + out;
-    b.slab(
-      [[at(0.3, 0.005), tall + 0.3], [at(0.3, 0.05), tall + 0.3], [at(1.65, 0.05), tall + 1.65], [at(1.65, 0.005), tall + 1.65]],
-      front + 0.7, back - 0.7, "neel",
-    );
-  }
-
-  // Four machines and two stacks of crates.
-  for (const x of [-3.5, -1.2, 1.1, 3.4]) {
-    b.box(x - 0.8, x + 0.8, 0, 0.75, -2.3, -0.9, "sage");
-    b.box(x + 0.05, x + 0.75, 0.75, 1.75, -2.1, -1, "sage");
-    b.box(x - 0.6, x + 0.05, 1.2, 1.6, -1.9, -1.2, "sage");
-  }
-  for (const [x, y, z] of [[-4.8, 0, -3.1], [-3.9, 0, -3.1], [-4.8, 0.8, -3.1], [4.8, 0, -3.1], [4.8, 0.8, -3.1], [4.8, 0, -2.2]]) {
-    b.box(x - 0.4, x + 0.4, y, y + 0.78, z - 0.4, z + 0.4, "wood");
-  }
-  return b.done();
-}
-
-function factoryDoor(palette: Palette) {
-  const b = builder(palette);
-  const half = shed.half - wall;
-  b.box(-half, half, 0, shed.tall - 0.3, frontLine, frontLine + 0.16, "white");
-  b.box(-half, half, 0, band, frontLine - 0.025, frontLine, "floor");
-  return b.done();
-}
 
 const plot = { x: 5.5, z0: frontLine, z1: 6.05 };
 
@@ -198,7 +137,10 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
   const [roof, hem] = [add(cloth, awning(palette)), add(cloth, scallops(palette))];
 
   const factoryGroup = group("factory");
-  add(factoryGroup, factory(palette));
+  const factoryGround = groundBuilding({
+    group: factoryGroup, walls: factoryWalls, items: factoryItems, roof: factoryRoof, height: factoryHeight, shading, shade, keep,
+  });
+  add(factoryGroup, factory(palette), factoryGround.material);
   // The wall goes down into the ground, which draws nothing itself and so can't hide it.
   const above = new Plane(new Vector3(0, 1, 0), 0);
   const sliding = keep(shading.lambert({ vertexColors: true, clippingPlanes: [above], clipShadows: true }));
@@ -251,6 +193,7 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
       // The windows in the roof look towards the camera, from either side.
       if (shopGroup.visible) shopGround.update(doorAngle, ground.opacity, ground.light);
       factoryGroup.scale.x = side;
+      if (factoryGroup.visible) factoryGround.update(doorAngle, ground.opacity, ground.light);
 
       const { slope } = awningAt;
       const out = mix(0.1, awningAt.out, move.shop);
@@ -258,7 +201,7 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
       roof.scale.z = out;
       hem.position.set(0, -Math.sin(slope) * out, -Math.cos(slope) * out);
 
-      door.position.y = -move.factory * shed.tall;
+      door.position.y = -move.factory * doorTall;
       door.visible = move.factory < 1;
       plan.geometry.setDrawRange(0, Math.round((points / 6) * move.plot) * 6);
 

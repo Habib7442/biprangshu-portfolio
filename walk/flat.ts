@@ -30,7 +30,7 @@ export function readPalette(): Palette {
     gap: read("shutter-deep").multiplyScalar(0.3),
     straw: white.clone().lerp(wood, 0.55),
     /** The factory's machines. */
-    sage: read("shutter").lerp(white, 0.3),
+    sage: read("shutter").lerp(white, 0.2),
     /** The cut edge of the paper. */
     line: read("line"),
     "model-ground": read("model-ground"),
