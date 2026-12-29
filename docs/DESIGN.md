@@ -73,7 +73,7 @@ Widths: phone under 640px, tablet 640 to 1023px, desktop 1024px and up. Design a
 | Component | Rules |
 |---|---|
 | **Button** | Red books. Green opens WhatsApp. Outline is everything else. White outline or white fill on dark. 48px high, 56px for the main one. One red button per area, except the rate card. Loading: label changes ("Booking…") and the button is disabled |
-| **Door compass** | North at the top, the plan turns, 8 round buttons at least 44px, chosen one marigold. Text below reads "Main door faces east, Purba". Never says a direction is good or bad. In the booking form it has "I don't know" beside it |
+| **Door compass** | A white disc with a `wall-soft` circle and small ticks. North at the top, the coloured plan turns, 8 plain letters with tap areas of at least 44px, a marigold circle behind the chosen one. Starts facing east. Text below reads "Main door faces east, Purba". Never says a direction is good or bad. In the booking form it has "I don't know" beside it |
 | **Quick action bar** | Book, WhatsApp, Call, Services. One row at 360px |
 | **Sticky phone bar** | Book and WhatsApp, white, 1px top line. Leaves room for the phone's home bar. Hidden on `/book` and `/admin` |
 | **Visit strip** | Marigold band, one line per trip, two at most |

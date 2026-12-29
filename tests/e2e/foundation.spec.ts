@@ -36,3 +36,18 @@ test("home page, menus and phone bar work", async ({ page }, { project }) => {
   await page.goto("/book");
   await expect(bar).toBeHidden();
 });
+
+test("choosing a direction marks it and goes along to booking", async ({ page }) => {
+  await page.goto("/");
+  const compass = page.getByRole("group", { name: "Which way does your main door face?" });
+  await expect(compass.getByRole("button")).toHaveCount(8);
+  const book = page.getByRole("link", { name: "Book a consultation" });
+  // East is only the starting picture, so booking must not hear about it.
+  await expect(compass.getByRole("button", { pressed: true })).toHaveAccessibleName("East");
+  await expect(book).toHaveAttribute("href", "/book");
+
+  await compass.getByRole("button", { name: "West", exact: true }).click();
+  await expect(compass.getByRole("button", { pressed: true })).toHaveAccessibleName("West");
+  await expect(page.getByText("Main door faces west, Paschim")).toBeVisible();
+  await expect(book).toHaveAttribute("href", "/book?facing=w");
+});

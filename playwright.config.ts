@@ -15,5 +15,7 @@ export default defineConfig({
     command: `npm run start -- --port ${port}`,
     port,
     reuseExistingServer: false,
+    // A computer short of memory can take more than the usual minute to start it.
+    timeout: 180_000,
   },
 });

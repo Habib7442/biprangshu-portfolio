@@ -50,7 +50,12 @@
     "credit": "Website by Locallify"
   },
   "home": {
-    "title": "Vastu Consultant in Silchar"
+    "title": "Vastu Consultant in Silchar",
+    "line": "Online across India, site visits in the North-East.",
+    "book": "Book a consultation",
+    "question": "Which way does your main door face?",
+    "places": "Homes, shops, factories and plots. Checked on site or from your floor plan.",
+    "skip": "Skip the walk"
   },
   "notFound": {
     "metaTitle": "Page not found | Biprangshu Bhattacharjee",
@@ -69,5 +74,47 @@
     "booking": "Hello Biprangshu ji, my booking reference is {ref}. I am sending my floor plan here.",
     "reschedule": "Hello Biprangshu ji, my booking reference is {ref}. I would like to change my slot.",
     "review_request": "Thank you for your consultation. If it helped, a short Google review would mean a lot: {reviewLink}"
+  },
+  "directions": {
+    "n": {
+      "short": "N",
+      "name": "North",
+      "result": "Main door faces north, Uttar"
+    },
+    "ne": {
+      "short": "NE",
+      "name": "Northeast",
+      "result": "Main door faces northeast, Uttar-Purba"
+    },
+    "e": {
+      "short": "E",
+      "name": "East",
+      "result": "Main door faces east, Purba"
+    },
+    "se": {
+      "short": "SE",
+      "name": "Southeast",
+      "result": "Main door faces southeast, Dakshin-Purba"
+    },
+    "s": {
+      "short": "S",
+      "name": "South",
+      "result": "Main door faces south, Dakshin"
+    },
+    "sw": {
+      "short": "SW",
+      "name": "Southwest",
+      "result": "Main door faces southwest, Dakshin-Paschim"
+    },
+    "w": {
+      "short": "W",
+      "name": "West",
+      "result": "Main door faces west, Paschim"
+    },
+    "nw": {
+      "short": "NW",
+      "name": "Northwest",
+      "result": "Main door faces northwest, Uttar-Paschim"
+    }
   }
 }

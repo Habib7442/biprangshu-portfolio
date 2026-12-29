@@ -1,0 +1,308 @@
+import { getChosenDirection, onDirectionChange } from "@/lib/house/chosen-direction";
+import { defaultDirection, directionAngle, shortTurn } from "@/lib/house/direction";
+import { compass } from "@/lib/house/drawing";
+import { createSpeedCheck, firstLevel, type Level } from "./levels";
+import { clamp01, doorEndsLeft, smooth } from "./math";
+import { createScene, type Layout, type WalkScene } from "./scene";
+import { cameras, easeRate, timing, turnSeconds, walkLength } from "./shots";
+
+export type WalkView = {
+  scene: WalkScene;
+  level: () => Level;
+  position: () => number;
+  /** Scrolls the page to a place in the walk. */
+  goTo: (at: number) => void;
+  onDraw: (listener: (seconds: number) => void) => void;
+};
+
+type Options = { section: HTMLElement; watchSpeed: boolean; onReady?: (view: WalkView) => void };
+
+const find = (root: ParentNode, name: string) => root.querySelector<HTMLElement>(`[${name}]`)!;
+
+/** The height of the screen with the phone's address bar away, or with it showing. */
+function screenHeight(unit: "lvh" | "svh") {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position:fixed;visibility:hidden;height:100${unit}`;
+  document.body.append(probe);
+  const { height } = probe.getBoundingClientRect();
+  probe.remove();
+  return height;
+}
+
+/**
+ * Builds the 3D house out of sight and swaps it in for the drawing. Returns a
+ * function that puts the still page back, or null if the still page should stay.
+ */
+export async function startWalk({ section, watchSpeed, onReady }: Options) {
+  const stage = find(section, "data-walk-stage");
+  const content = find(section, "data-walk-content");
+  const drawing = find(section, "data-walk-compass");
+  const title = find(section, "data-walk-title");
+  const skip = find(section, "data-walk-skip");
+  const canvas = find(section, "data-walk-canvas") as HTMLCanvasElement;
+  const letterButtons = find(section, "data-walk-letters");
+  const texts = [...section.querySelectorAll<HTMLElement>("[data-walk-fade]")];
+  const question = texts.find((element) => element.dataset.walkFade !== "early")!;
+  const header = document.querySelector<HTMLElement>(".site-header")!;
+  const phoneBar = document.querySelector<HTMLElement>("nav.phone-bar-space");
+  const page = document.documentElement;
+
+  const letters = [...letterButtons.querySelectorAll("button")].map((b) => b.textContent!.trim());
+  let level = firstLevel();
+  const scene = createScene(canvas, level, letters, getComputedStyle(document.body).fontFamily);
+
+  // Let the line drawing finish, and any turn the visitor has just started.
+  await Promise.allSettled(drawing.getAnimations({ subtree: true }).map((a) => a.finished));
+
+  /** The blue hero must still fill the screen, or making the page longer would show. */
+  const unmoved = section.getBoundingClientRect().bottom >= window.innerHeight - 1;
+  if (!unmoved || !document.contains(section)) {
+    scene.dispose();
+    return null;
+  }
+
+  let scrollLength = 1;
+  /** How far a small phone scrolls to see the whole compass, before the walk begins. */
+  let lead = 0;
+  let titleTravel = 0;
+  let phone = false;
+  /** The scroll position the picture shows, in pixels. It eases after the real one. */
+  let y = 0;
+  /** The same as a place in the walk, 0 to 1. */
+  let at = 0;
+  let angle = directionAngle(getChosenDirection() ?? defaultDirection);
+  let turn: { from: number; to: number; began: number } | null = null;
+  let frame = 0;
+  let last = 0;
+  let stopped = false;
+  let running = false;
+  const listeners: ((seconds: number) => void)[] = [];
+
+  const target = () => Math.min(Math.max(window.scrollY, 0), lead + scrollLength);
+  function moveTo(next: number) {
+    y = next;
+    at = clamp01((y - lead) / scrollLength);
+  }
+
+  function measure() {
+    phone = window.innerWidth < 1024;
+    const tall = screenHeight("lvh");
+    scrollLength = (phone ? walkLength.phone : walkLength.desktop) * tall;
+
+    const headerHeight = header.offsetHeight;
+    const { offsetWidth: width, offsetHeight: height } = stage;
+    // What a small screen can't fit scrolls until its end shows, and then holds.
+    // Otherwise the lowest directions would be gone before anyone could tap them.
+    const clear = screenHeight("svh") - (phoneBar?.offsetHeight ?? 0);
+    const holdAt = Math.min(headerHeight, clear - (phone ? content.offsetHeight : height));
+    lead = headerHeight - holdAt;
+    // Held higher up, the stage can end above the foot of the screen. The house may not.
+    const below = Math.max(0, tall - holdAt - height);
+    section.style.height = `${scrollLength + height + below}px`;
+    stage.style.top = `${holdAt}px`;
+    canvas.style.height = `${height + below}px`;
+
+    const stageBox = stage.getBoundingClientRect();
+    // On phones the title waits under the header, but never on top of the question.
+    const questionAt = question.getBoundingClientRect().top - stageBox.top + holdAt;
+    const titleTop = Math.min(headerHeight + 12, questionAt - title.offsetHeight - 8);
+    page.style.setProperty("--walk-title-top", `${titleTop}px`);
+    const box = drawing.getBoundingClientRect();
+    const layout: Layout = {
+      width,
+      height: height + below,
+      flat: {
+        x: box.left - stageBox.left + box.width / 2,
+        y: box.top - stageBox.top + box.height / 2,
+        scale: box.width / (compass.disc * 2),
+      },
+      free: {
+        x: 0,
+        y: lead,
+        width,
+        height: clear - headerHeight,
+      },
+      camera: cameras[phone ? "phone" : "desktop"],
+    };
+    scene.resize(layout);
+    // Its place without our own shift, which would otherwise be measured too.
+    placePanel();
+    title.style.transform = "";
+    titleTravel = title.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom + 24;
+  }
+
+  const fades = new Map<HTMLElement, number>();
+  function fade(element: HTMLElement, amount: number) {
+    if (fades.get(element) === amount) return;
+    fades.set(element, amount);
+    element.style.opacity = String(amount);
+    // Hidden buttons must not be pressed or reached with the keyboard.
+    element.style.visibility = amount === 0 ? "hidden" : "";
+  }
+
+  function movePage() {
+    const { buttonsFade, lettersSwap } = timing;
+    const titleMove = timing.titleMove[phone ? "phone" : "desktop"];
+    title.style.transform = `translateY(${-titleTravel * smooth(at, titleMove.from, titleMove.to)}px)`;
+    for (const element of texts) {
+      // On phones the title holds still while these scroll up to it, so they go sooner.
+      const early = phone && element.dataset.walkFade === "early";
+      fade(element, 1 - (early ? smooth(y, 6, 60) : smooth(at, buttonsFade.from, buttonsFade.to)));
+    }
+    fade(letterButtons, 1 - smooth(at, lettersSwap.from, lettersSwap.to));
+    // On phones it would cover a letter, so it takes over when the letters go.
+    const skipIn = phone ? smooth(at, lettersSwap.from, lettersSwap.to) : smooth(y, 8, 50);
+    fade(skip, skipIn * (1 - smooth(at, 0.72, 0.8)));
+  }
+
+  /** The closing text stands on the side away from the door and its marked letter. */
+  function placePanel() {
+    const { besideDoor } = cameras[phone ? "phone" : "desktop"];
+    const door = directionAngle(getChosenDirection() ?? defaultDirection);
+    section.dataset.walkPanel = doorEndsLeft(door, besideDoor) ? "right" : "left";
+  }
+
+  function draw() {
+    movePage();
+    scene.draw(at, angle, getChosenDirection() ?? defaultDirection);
+  }
+
+  const speed = createSpeedCheck((framesPerSecond) => {
+    if (!watchSpeed) return;
+    if (level === "full") {
+      level = "light";
+      scene.setLevel(level);
+    } else if (framesPerSecond < 30) {
+      rest();
+    } else {
+      scene.lowerSharpness();
+    }
+  });
+
+  function tick(now: number) {
+    frame = 0;
+    if (stopped) return;
+    const seconds = running ? (now - last) / 1000 : 1 / 60;
+    last = now;
+    if (running) speed.frame(seconds);
+    running = true;
+
+    const end = target();
+    const next = y + (end - y) * (1 - Math.exp(-Math.min(seconds, 0.05) * easeRate));
+    moveTo(Math.abs(end - next) < 0.4 ? end : next);
+    if (turn) {
+      const t = clamp01((now - turn.began) / (turnSeconds * 1000));
+      angle = turn.from + (turn.to - turn.from) * smooth(t, 0, 1);
+      if (t === 1) turn = null;
+    }
+
+    draw();
+    listeners.forEach((listener) => listener(seconds));
+    if (y !== end || turn) wake();
+    else running = false;
+  }
+
+  function wake() {
+    if (!frame && !stopped) frame = requestAnimationFrame(tick);
+  }
+
+  function onScroll() {
+    // The stage has left the screen and the walk has finished: nothing to draw.
+    if (y === target() && !turn) return;
+    wake();
+  }
+
+  const stopListening = onDirectionChange(() => {
+    turn = { from: angle, to: shortTurn(angle, getChosenDirection()!), began: performance.now() };
+    placePanel();
+    wake();
+  });
+
+  let width = window.innerWidth;
+  let tall = window.innerHeight;
+  function goTo(to: number) {
+    window.scrollTo({ top: to === 0 ? 0 : lead + to * scrollLength, behavior: "instant" });
+  }
+
+  function onResize() {
+    // A phone's address bar changes only the height, and only a little.
+    if (window.innerWidth === width && Math.abs(window.innerHeight - tall) < 120) return;
+    width = window.innerWidth;
+    tall = window.innerHeight;
+    const beyond = window.scrollY - lead - scrollLength;
+    const wasAt = at;
+    measure();
+    if (beyond > 0) window.scrollTo({ top: lead + scrollLength + beyond, behavior: "instant" });
+    else if (wasAt > 0) goTo(wasAt);
+    moveTo(target());
+    draw();
+  }
+
+  function clearStyles() {
+    title.style.transform = "";
+    for (const element of [...texts, letterButtons, skip]) {
+      element.style.opacity = "";
+      element.style.visibility = "";
+    }
+  }
+
+  function removeStage() {
+    window.removeEventListener("scroll", backToTop);
+    delete page.dataset.walk;
+    delete section.dataset.walkPanel;
+    section.style.height = "";
+    stage.style.top = "";
+  }
+
+  function backToTop() {
+    if (window.scrollY <= 1) removeStage();
+  }
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    stopListening();
+    window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", onResize);
+    canvas.removeEventListener("webglcontextlost", rest);
+    canvas.style.height = "";
+    clearStyles();
+    scene.dispose();
+  }
+
+  /** Shows the still drawing again, without moving the page under the visitor. */
+  function rest() {
+    if (stopped) return;
+    stop();
+    page.dataset.walk = "still";
+    window.addEventListener("scroll", backToTop, { passive: true });
+    backToTop();
+  }
+
+  // The stage takes its new layout first, so it can be measured in place.
+  page.dataset.walk = "on";
+  measure();
+  moveTo(target());
+  draw();
+  canvas.addEventListener("webglcontextlost", rest);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onResize);
+  wake();
+
+  onReady?.({
+    scene,
+    level: () => level,
+    position: () => at,
+    goTo,
+    onDraw: (listener) => listeners.push(listener),
+  });
+
+  return {
+    rest,
+    remove() {
+      stop();
+      removeStage();
+    },
+  };
+}

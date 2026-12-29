@@ -2,7 +2,7 @@
 
 How the 3D home page looks, moves, loads and falls back. Page content is in `PRD.md` 9.1; colours and type in `DESIGN.md`.
 
-The camera positions and timings here are starting values, not tested ones. Tune them by eye in the browser. The limits in section 7 are fixed.
+Shots 1 and 2 are built. Their camera positions and timings live in `walk/shots.ts`, tuned by eye on a computer but not yet on a real phone. For shots 3 to 6 the values here are starting values. The limits in section 7 are fixed.
 
 ## 1. The idea
 
@@ -22,9 +22,10 @@ Three things make it his and not a template:
 - Normal page scrolling. The page never takes over the scroll, snaps or jumps.
 - A stage fixed behind the text shows the 3D. Text panels are normal HTML that scroll over it.
 - Scroll position sets where the camera wants to be. The camera eases towards it, so it feels smooth even when a mouse wheel moves in steps. It settles within about half a second of the scroll stopping.
+- On a phone too short to show the whole compass, the page first scrolls normally until the compass and its answer are in view. Only then does the stage hold still and the walk begin, so every direction can be tapped.
 - Scrolling back up plays everything in reverse.
 - Nothing moves by itself. When the visitor stops, the scene stops, and the phone's battery rests.
-- "Skip the walk" sits in the corner from the first scroll and goes to the rate card. It is also the first link for keyboard and screen reader users.
+- "Skip the walk" sits in the corner from the first scroll and goes to the rate card. Until the rate card is built, it goes to the end of the walk. On phones it appears when the compass letters go, because it would cover one of them. It is also the first link for keyboard and screen reader users.
 - Header, Book button and the phone bar stay available throughout.
 - No sound.
 
@@ -32,15 +33,23 @@ Three things make it his and not a template:
 
 Length is how far the visitor scrolls, in screen heights. Total: about 7 on desktop, 5.5 on phones, plus one for the evening scene.
 
-### Shot 1: The drawing (1.0)
-- **See:** the plan from straight above, inside the compass ring, on `wall` blue. It matches the 2D drawing exactly, so nobody sees the change from one to the other.
-- **Do:** tap a direction. The house turns in 700ms.
+Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The percentages below are parts of that scroll.
+
+### Shot 1: The drawing (0 to 10%)
+- **Before the 3D:** the plan draws itself once in about 1.2 seconds, the outlines first and then the colours. With Reduce Motion it is simply there. The swap to 3D waits until the drawing has finished.
+- **See:** the coloured plan from straight above, on the white compass disc, on `wall` blue: red tiles, green windows, marigold door. The first 3D frame has the same colours, size and place as the 2D drawing, so nobody sees the change from one to the other. Both are made from one list of shapes, `lib/house/drawing.ts`.
+- **Do:** tap a direction. The house turns in 700ms. The picture starts facing east, but booking is told a direction only if the visitor tapped one.
 - **Text:** H1, one line, Book, WhatsApp, "Which way does your main door face?"
 - **Camera:** directly above, long lens so it looks flat.
 
-### Shot 2: The plan stands up (desktop 1.4, phone 1.1)
-- **See:** the camera tips from above to a three-quarter view. Walls rise from the lines, the living room and bedroom first, then the rest, each slightly after the last. Shutters swing into place, furniture rises last. The first shadows fall. The compass ring stays flat on the ground around the house.
-- **Text:** one sentence on what he does.
+### Shot 2: The plan stands up (10 to 100%)
+- **10 to 25%:** the camera begins to tip. The buttons fade before the house reaches them. **The H1 moves up and passes behind the house and the disc.** It is normal HTML under a see-through canvas. On phones it holds its place under the header first, and the house rises in front of it.
+- **20 to 60%:** walls rise in a wave that starts at the front door and crosses the house. They settle softly, with no bounce.
+- **35 to 65%:** the red tiles lift slightly and settle in a ripple from the door. The green shutters swing into place.
+- **55 to 80%:** furniture rises, small pieces last. The morning sun comes in from the east with long soft shadows.
+- **80 to 100%:** the camera glides to a low three-quarter view and slows down.
+- **Camera:** it swings round, the shorter way, so the front door is in view for all 8 directions. The disc and its letters swing with the picture and stay true, and the sun stays in the east.
+- **Text:** one sentence on what he does, on a white panel that scrolls in at the end. It stands on the side away from the door, so it never covers the marked direction. On the still page the same sentence is a white band under the hero.
 - **This is the moment people remember.** Give it the most tuning time.
 
 ### Shot 3: Meet Biprangshu (desktop 1.6, phone 1.3)
@@ -146,7 +155,7 @@ Rules that keep it smooth:
 - **Shot list as data:** each shot has a start, an end, camera position, look-at point, lens, sun position and which parts are up. The code reads the list. Tuning means changing numbers, not code.
 - **Tuning view:** in development only, `/?tune=1` shows the current shot, camera numbers, frame rate, draw calls and triangles, with a slider to move through the walk.
 - **Phones have their own camera numbers.** A tall screen needs the camera further back and the subject in the upper two thirds.
-- **Text panels** sit on a plain `paper` block so they stay readable over any frame. Text never sits directly on the moving scene, except the H1 in shot 1, which has flat blue behind it.
+- **Text panels** sit on a plain `paper` block so they stay readable over any frame. Text never sits directly on the moving scene, except the H1 in shot 1, which has flat blue behind it and which the house then covers on its way up.
 
 ## 9. Access and search
 
@@ -156,6 +165,8 @@ Rules that keep it smooth:
 - Headings, links and text are in the first HTML response.
 
 ## 10. Done when
+
+Tick a line only when it is true for every shot. Tests so far cover shots 1 and 2 on a computer.
 
 - [ ] The change from 2D drawing to 3D can't be seen.
 - [ ] All 8 directions work in every shot: the door is lit differently, nothing goes through a wall, and the portrait is well lit in each.

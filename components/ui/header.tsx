@@ -37,7 +37,7 @@ export function Header() {
   ));
 
   return (
-    <header className="relative border-b border-line bg-paper">
+    <header className="site-header border-b">
       <div className="page-width flex items-center gap-2 py-3 lg:gap-6">
         <Link href="/" className="mr-auto min-w-0">
           <span className="block font-heading text-lead-phone leading-subtitle lg:text-lead">

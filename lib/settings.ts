@@ -16,6 +16,8 @@ export type SiteSettings = {
     facebook: string;
     googleBusiness: string;
   };
+  /** Turns the 3D walk on the home page on or off. Off shows the still page. */
+  cinematicHome: boolean;
 };
 
 export const settings: SiteSettings = {
@@ -30,4 +32,5 @@ export const settings: SiteSettings = {
     facebook: "",
     googleBusiness: "",
   },
+  cinematicHome: true,
 };
