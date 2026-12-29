@@ -139,13 +139,15 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
   function lambert(
     options: ConstructorParameters<typeof MeshLambertMaterial>[0] = {},
     kind?: "tiles" | "rounded",
+    /** Pictures of its own, for a building on the lane (grounded.ts). */
+    own: Partial<typeof uniforms> = {},
   ) {
     // Both sides throw a shadow, or light leaks in where two walls meet.
     const material = new MeshLambertMaterial({ shadowSide: DoubleSide, dithering: true, ...options });
     if (kind === "tiles") material.defines = { HOUSE_TILES: "" };
     if (kind === "rounded") material.defines = { HOUSE_ROUNDED: "" };
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
+      Object.assign(shader.uniforms, uniforms, own);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\n${vertexStart}`)
         .replace(
@@ -196,10 +198,10 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
   `;
 
   /** The ground is the page itself. Only what darkens it is drawn. */
-  function ground(color: Color) {
+  function ground(color: Color, own: Partial<typeof uniforms> = {}) {
     const material = new ShadowMaterial({ color, depthWrite: false });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
+      Object.assign(shader.uniforms, uniforms, own);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\n${vertexStart}`)
         .replace("#include <project_vertex>", `${vertexEnd}\n#include <project_vertex>`);

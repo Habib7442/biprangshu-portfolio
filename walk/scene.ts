@@ -983,7 +983,7 @@ export async function createScene(
         outdoors: smooth(rise, 0.12, 0.5),
         asDrawn: along.asDrawn,
       } : undefined);
-      lane?.draw(state, betterSide(doorAngle), doorAngle);
+      lane?.draw(state, betterSide(doorAngle), doorAngle, { opacity: groundMaterial.opacity, light: level === "light" });
       moveLight(at, m, stand);
       followLane(along, doorAngle);
       layBands(along ? smooth(along.move.online, 0.4, 1) : 0);

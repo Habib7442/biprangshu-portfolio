@@ -62,6 +62,15 @@ function darken(data: Uint8Array, channel: number, rects: Rect[], { strength, re
   }
 }
 
+/** The same for any building: its walls, and what stands on the ground. */
+export function softPicture(groups: Rect[][], items: Rect[]) {
+  const { data, texture } = picture(softSize);
+  for (const rects of groups) darken(data, 0, rects, { strength: 0.58, reach: 0.4 });
+  for (const item of items) darken(data, 1, [item], { strength: 0.52, reach: 0.17 });
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function softShading(items = furniture) {
   const { data, texture } = picture(softSize);
   for (const rects of stretches()) darken(data, 0, rects, { strength: 0.58, reach: 0.4 });
@@ -75,9 +84,8 @@ export function softShading(items = furniture) {
 }
 
 /** Where the walls keep the sun off the ground, for phones without a shadow map. */
-export function createStoredSun() {
+export function createStoredSun(rects = stretches().flat(), tall = heights.wall) {
   const { data, texture } = picture(sunSize);
-  const rects = stretches().flat();
   const cell = (storedReach * 2) / sunSize;
   const raw = new Float32Array(sunSize * sunSize);
   const swap = new Float32Array(sunSize * sunSize);
@@ -85,7 +93,7 @@ export function createStoredSun() {
   /** "bearing" is the sun's direction as seen from the unturned house, in degrees. */
   function update(bearing: number, height: number) {
     const toSun = { x: Math.sin(radians(bearing)), z: -Math.cos(radians(bearing)) };
-    const long = heights.wall / Math.tan(radians(height));
+    const long = tall / Math.tan(radians(height));
     raw.fill(0);
     for (let j = 0; j < sunSize; j++) {
       const z = (j + 0.5) * cell - storedReach;

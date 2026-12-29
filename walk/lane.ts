@@ -11,7 +11,6 @@ import {
   type Material,
   Mesh,
   Plane,
-  SphereGeometry,
   Vector3,
 } from "three";
 import type { Point, Shape } from "@/lib/house/drawing";
@@ -21,6 +20,9 @@ import { flatGeometry, type Palette } from "./flat";
 import { frontLine, lane, places, type LaneState } from "./lane-path";
 import { mix } from "./math";
 import type { Shading } from "./shade";
+import { groundBuilding } from "./grounded";
+import { awning, awningAt, scallops, shop, shopHeight, shopItems, shopWalls } from "./shop";
+import { treeCrown } from "./shapes";
 import { buildTable } from "./table";
 
 type Tools = {
@@ -46,65 +48,6 @@ const rect = (id: string, x0: number, x1: number, z0: number, z1: number, fill: 
   fill,
   layer: "base",
 });
-
-function shop(palette: Palette) {
-  const b = builder(palette);
-  const [half, back, tall] = [3.6, 2.35, 3.3];
-  const front = frontLine;
-  // Two side walls, the back, and the beam over the open front.
-  b.box(-half, -half + wall, 0, tall, front, back, "white");
-  b.box(half - wall, half, 0, tall, front, back, "white");
-  b.box(-half + wall, half - wall, 0, tall, back - wall, back, "white");
-  b.box(-half + wall, half - wall, 2.55, tall, front, front + wall, "white");
-  b.box(-half + wall, half - wall, 2.7, 2.85, front + wall, back - wall, "white");
-  b.box(-half + wall, half - wall, -0.02, 0.04, front, back - wall, "stone");
-  const cap = 0.012;
-  b.box(-half - cap, half + cap, tall, tall + 0.03, front - cap, front + wall, "neel");
-  b.box(-half - cap, half + cap, tall, tall + 0.03, back - wall, back + cap, "neel");
-  b.box(-half - cap, -half + wall, tall, tall + 0.03, front + wall, back - wall, "neel");
-  b.box(half - wall, half + cap, tall, tall + 0.03, front + wall, back - wall, "neel");
-  // The red band.
-  const t = 0.025;
-  for (const side of [-1, 1]) {
-    const [x0, x1] = side < 0 ? [-half - t, -half] : [half, half + t];
-    b.box(x0, x1, 0, band, front - t, back + t, "floor");
-    b.box(side < 0 ? -half : half - wall, side < 0 ? -half + wall : half, 0, band, front - t, front, "floor");
-  }
-  // Counter and shelves.
-  b.box(-2.5, 2.5, 0, 0.92, front + 0.7, front + 1.35, "wood");
-  b.box(-2.62, 2.62, 0.92, 1, front + 0.6, front + 1.42, "wood");
-  const z0 = back - wall - 0.45;
-  for (const x of [-2.8, -0.95, 0.9, 2.75]) b.box(x, x + 0.06, 0, 2.3, z0, back - wall, "wood");
-  for (const y of [0.55, 1.1, 1.65, 2.24]) b.box(-2.8, 2.8, y, y + 0.06, z0, back - wall, "wood");
-  const goods = [
-    [-2.55, 1.16, 0.5, 0.34, "neel"], [-1.9, 1.16, 0.6, 0.26, "white"], [-0.7, 1.16, 0.8, 0.36, "floor"],
-    [0.35, 1.16, 0.4, 0.28, "neel"], [1.2, 1.16, 0.55, 0.32, "white"], [2, 1.16, 0.55, 0.36, "neel"],
-    [-2.45, 1.71, 0.8, 0.36, "white"], [-0.6, 1.71, 0.5, 0.3, "neel"], [0.1, 1.71, 0.5, 0.4, "white"], [1.3, 1.71, 0.9, 0.3, "floor"],
-  ] as const;
-  for (const [x, y, w, h, colour] of goods) b.box(x, x + w, y, y + h, z0 + 0.06, z0 + 0.4, colour);
-  return b.done();
-}
-
-/** Lies along its slope from z = 0 towards the lane, so making it shorter rolls it up. */
-function awning(palette: Palette) {
-  const b = builder(palette);
-  const stripes = 13;
-  const [half, wide] = [3.45, 6.9 / stripes];
-  for (let i = 0; i < stripes; i++) {
-    const colour = i % 2 ? "white" : "shutter";
-    b.box(-half + i * wide, -half + (i + 1) * wide, 0, 0.05, -1, 0, colour);
-  }
-  return b.done();
-}
-function valance(palette: Palette) {
-  const b = builder(palette);
-  const stripes = 13;
-  const [half, wide] = [3.45, 6.9 / stripes];
-  for (let i = 0; i < stripes; i++) {
-    b.box(-half + i * wide, -half + (i + 1) * wide, -0.34, 0.02, -0.05, 0, i % 2 ? "white" : "shutter");
-  }
-  return b.done();
-}
 
 const shed = { half: 5.7, back: 3.75, tall: 3.3, teeth: 4, ridge: 1.9 };
 
@@ -205,11 +148,11 @@ function outline(): Shape[] {
 }
 
 const trees = [
-  { x: places.shop - 6, z: 3.4, size: 1 },
-  { x: places.factory - 7.6, z: 1.5, size: 0.95 },
-  { x: places.plot + 3.9, z: 4.9, size: 1 },
-  { x: places.plot - 4.4, z: 4.7, size: 1.12 },
-];
+  { stop: "shop", x: -5.4, z: 2.9, size: 1 },
+  { stop: "factory", x: -7.6, z: 1.5, size: 0.95 },
+  { stop: "plot", x: 3.9, z: 4.9, size: 1 },
+  { stop: "plot", x: -4.4, z: 4.7, size: 1.12 },
+] as const;
 
 export function buildLane({ house, palette, shading, shade, keep, instances, place }: Tools) {
   const solid = keep(shading.lambert({ vertexColors: true }));
@@ -245,11 +188,14 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
   ], -10.9, streetMaterial);
 
   const shopGroup = group("shop");
-  add(shopGroup, shop(palette));
+  const shopGround = groundBuilding({
+    group: shopGroup, walls: shopWalls, items: shopItems, height: shopHeight, shading, shade, keep,
+  });
+  add(shopGroup, shop(palette), shopGround.material);
   const cloth = new Group();
-  cloth.position.set(0, 2.98, frontLine);
+  cloth.position.set(0, awningAt.y, awningAt.z);
   shopGroup.add(cloth);
-  const [roof, hem] = [add(cloth, awning(palette)), add(cloth, valance(palette))];
+  const [roof, hem] = [add(cloth, awning(palette)), add(cloth, scallops(palette))];
 
   const factoryGroup = group("factory");
   add(factoryGroup, factory(palette));
@@ -270,13 +216,23 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
   const table = buildTable({ parent: house, palette, shading, shade, keep });
 
   const trunks = instances(new CylinderGeometry(0.1, 0.16, 1, 10).translate(0, 0.5, 0), trees.length, undefined, street);
-  const crowns = instances(new SphereGeometry(0.5, 16, 12), trees.length, undefined, street);
-  trees.forEach(({ x, z, size }, i) => {
+  const crowns = instances(treeCrown(), trees.length, undefined, street);
+  trees.forEach((_, i) => {
     trunks.setColorAt(i, palette.wood);
     crowns.setColorAt(i, palette.leaf);
-    place(trunks, i, x, 0, z, size, 1.7 * size, size);
-    place(crowns, i, x, 2.6 * size, z, 2.4 * size, 2.2 * size, 2.4 * size);
   });
+  let treesFor = 0;
+  /** A tree behind a building stands on the side where the camera can see it. */
+  function plant(side: number) {
+    if (treesFor === side) return;
+    treesFor = side;
+    trees.forEach(({ stop, x, z, size }, i) => {
+      const at = places[stop] + x * side;
+      place(trunks, i, at, 0, z, size, 1.9 * size, size);
+      place(crowns, i, at, 1.45 * size, z, 2.5 * size, 2.5 * size, 2.5 * size);
+    });
+    trunks.instanceMatrix.needsUpdate = crowns.instanceMatrix.needsUpdate = true;
+  }
 
   const seen = [
     { group: shopGroup, x: places.shop },
@@ -286,16 +242,18 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
 
   return {
     /** "side" is the side of the front the camera stands on: 1 is plus x. */
-    draw({ rise, x, move, back }: LaneState, side: number, doorAngle: number) {
+    draw({ rise, x, move, back }: LaneState, side: number, doorAngle: number, ground: { opacity: number; light: boolean }) {
+      plant(side);
       street.visible = rise > 0;
       // The sheet of paper lies on calm, plain ground.
       streetMaterial.opacity = 1 - back;
       for (const one of seen) one.group.visible = rise > 0 && Math.abs(x - one.x) < inSight;
       // The windows in the roof look towards the camera, from either side.
+      if (shopGroup.visible) shopGround.update(doorAngle, ground.opacity, ground.light);
       factoryGroup.scale.x = side;
 
-      const out = mix(0.12, 1.55, move.shop);
-      const slope = 0.42;
+      const { slope } = awningAt;
+      const out = mix(0.1, awningAt.out, move.shop);
       roof.rotation.x = -slope;
       roof.scale.z = out;
       hem.position.set(0, -Math.sin(slope) * out, -Math.cos(slope) * out);

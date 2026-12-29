@@ -92,13 +92,13 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **Still version:** the flat shuttered window beside the same text, on the same sides.
 
 ### Shot 4: What do you need checked? (desktop 4.0, phone 5.0, holds included)
-Built: the camera path, the panel and the online stop. The shop, factory and plot are still plain blocks. `docs/reference/lane-look.png` is the target for them; it is never shown on the site.
+Built: the camera path, the panel, the shop and the online stop. The factory and plot are still plain blocks. `docs/reference/lane-look.png` is the target for them; it is never shown on the site.
 
 - **Out of the room:** his shutters close, then the camera pulls back and rises through the open top of the house in one curve, to a three-quarter view from 28 degrees (phones 30) and 22 degrees beside the front. It never changes height, angle or lens after that. A unit test keeps it clear of the walls.
 - **The lane** runs in front of the buildings and turns with the house, so all 8 directions work. The camera only slides along it, eases down at each stop and almost rests. It looks from the side of the door with the better morning light, as in shot 2.
 - **One movement for each stop:**
   1. **Home:** the house we just left. The front door opens.
-  2. **Shop:** open front, counter, shelves. The green striped awning rolls out.
+  2. **Shop:** open front, wooden counter with a cash box, shelves with a few plain boxes. Its top is open like the house's, or the shelves could not be seen from the camera (the reference has a roof). The green striped awning with round scallops rolls out.
   3. **Factory:** a long shed with a sawtooth roof, machines and crates. The front wall slides down into the ground.
   4. **Plot:** a dashed boundary, two trees and a measuring tape. Our own floor plan draws itself on the ground.
   5. **Online:** the camera glides back while the lane fades out. The house folds flat into its plan on a sheet of paper, beside a phone.
@@ -140,6 +140,7 @@ Units are metres. Centre is 0,0. X runs left to right and Z runs top to bottom o
 
 - Walls 2.7 high and 0.35 thick outside, 0.25 inside. Doors 2.1 high. Window sills at 0.9, tops at 2.1.
 - The portrait window for shot 3 is the right-hand side window (right -2.4 to -0.4). In that shot its sill is at 0.45 and its top at 2.35.
+- A thin red band, 0.3 m high, runs round the outside walls of the house, the shop and the factory. The 2D plan does not show it.
 - No roof on the house, like an architect's model. In shot 6 a flat roof slab lowers into place so the windows can glow.
 - Furniture is simple blocks: bed, sofa, table, stove counter, dining table and chairs. The lane adds the shop, factory, plot, six trees and a low boundary wall.
 
@@ -154,6 +155,7 @@ Everything sits in one group that turns with the chosen direction, including the
 - White walls are a clean, very slightly warm white in the sun (about `#efebe6`), never pure white. A floor in full sun is exactly its token colour. Shade is bluish: deeper blue on the ground, deeper red on the red floor, never grey.
 - No tone mapping, because it would shift the token colours.
 - Soft shading in corners, at the foot of walls and under furniture is worked out once from the plan (`walk/stored.ts`) and read as a small picture. Both levels have it.
+- Each building on the lane has its own small pictures for soft shading and the stored sun (`walk/grounded.ts`).
 - Full level: one shadow map from the sun, redrawn only when the house, walls or sun move. Light level: the sun's shadow on the floor and ground is worked out once for each direction and stored, so weaker phones keep the look.
 - Soft bands of shade lie across the open ground, along the sun. They fade out below the header. On desktop a band that would lie under the closing text moves to the nearest free place, and the house's shadow fades out before it reaches the letters.
 - The ground is the page itself: the 3D draws only what darkens it, so there is no visible edge. The header takes the same colour.

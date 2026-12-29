@@ -12,12 +12,12 @@ type Timeline = ReturnType<typeof createTimeline>;
 export const stops = ["home", "shop", "factory", "plot", "online"] as const;
 export type Stop = (typeof stops)[number];
 
-/** Where the middle of each plot is. The gaps are about as wide as a building. */
-export const places: Record<Stop, number> = { home: 0, shop: -23.5, factory: -48.5, plot: -73.5, online: 0 };
+/** Where the middle of each plot is. The gaps are wide enough that each stop shows one building only. */
+export const places: Record<Stop, number> = { home: 0, shop: -28.5, factory: -55, plot: -81, online: 0 };
 
 /** Every building's front stands on this line, and the lane runs in front of it. */
 export const frontLine = -4.25;
-export const lane = { from: -9.5, to: -6.5, edge: 0.14, left: 60, right: -140 };
+export const lane = { from: -9.5, to: -6.5, edge: 0.14, left: 60, right: -145 };
 
 /** At the last stop the phone lies beside the sheet, so the camera stops where both fit on a phone. */
 const besidePhone = 0.15;

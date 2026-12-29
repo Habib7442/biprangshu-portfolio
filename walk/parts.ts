@@ -6,6 +6,7 @@ import { frontDoorLeaf, insideDoorLeaves } from "@/lib/house/drawing";
 import {
   furniture,
   heights,
+  house,
   solidRects,
   wallRect,
   walls,
@@ -396,7 +397,31 @@ function buildOutside(): Part[] {
   ];
 }
 
+/** A thin red band round the outside walls, as on many houses here. It comes up with the walls. */
+function buildBand(): Part[] {
+  const { x, z, w, d } = house;
+  const t = 0.025;
+  const door = 0.85;
+  const { from, spread, each } = timing.walls;
+  const rects: Rect[] = [
+    { x: x - t, z: z - t, w: w / 2 - door + t, d: t },
+    { x: door, z: z - t, w: w / 2 - door + t, d: t },
+    { x: x - t, z: z + d, w: w + t * 2, d: t },
+    { x: x - t, z, w: t, d },
+    { x: x + w, z, w: t, d },
+  ];
+  return rects.map((rect) => ({
+    ...rect,
+    shape: "box",
+    colour: "floor",
+    y0: 0,
+    y1: 0.3,
+    start: from + middle(rect) * spread,
+    each,
+  }));
+}
+
 const built = buildWalls();
 export const caps = built.caps;
 export const shutters = built.shutters;
-export const parts: Part[] = [...built.parts, ...buildDoors(), ...buildFurniture(), ...buildOutside()];
+export const parts: Part[] = [...built.parts, ...buildBand(), ...buildDoors(), ...buildFurniture(), ...buildOutside()];

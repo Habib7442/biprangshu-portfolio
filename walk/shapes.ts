@@ -1,5 +1,5 @@
 /** Unit shapes that stand on y = 0, one metre each way, so scaling makes them rise. */
-import { BufferAttribute, BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, SphereGeometry } from "three";
 
 function geometryFrom(positions: number[], normals: number[], index?: number[]) {
   const geometry = new BufferGeometry();
@@ -93,5 +93,23 @@ export function bush() {
       face(heart, tip, right);
     }
   });
+  return geometryFrom(positions, normals);
+}
+
+/** The crown of a tree: four smooth round shapes. One model, so all trees are copies. */
+export function treeCrown() {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const balls: [x: number, y: number, z: number, size: number][] = [
+    [0, 0.62, 0, 0.72],
+    [-0.27, 0.36, 0.1, 0.52],
+    [0.28, 0.38, 0.06, 0.5],
+    [0.02, 0.34, -0.26, 0.5],
+  ];
+  for (const [x, y, z, size] of balls) {
+    const ball = new SphereGeometry(size / 2, 18, 12).toNonIndexed().translate(x, y, z);
+    positions.push(...ball.getAttribute("position").array);
+    normals.push(...ball.getAttribute("normal").array);
+  }
   return geometryFrom(positions, normals);
 }
