@@ -255,26 +255,37 @@
     bottom: 0;
     display: grid;
     align-content: center;
-    min-height: calc(100svh - 73px);
+    min-height: 100svh;
   }
   [data-walk="on"] .meet {
+    /* It holds still above the phone bar and fades in there, so the bar never cuts it off. */
+    --foot: calc(var(--walk-bar, 0px) + var(--spacing-4));
     position: absolute;
     z-index: 1;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--spacing-button) + var(--spacing-6));
-    padding: 0 var(--gutter);
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    padding: 0 var(--gutter) var(--foot);
     background: none;
+    pointer-events: none;
     @variant md {
-      bottom: var(--spacing-12);
+      --foot: calc(var(--walk-bar, 0px) + var(--spacing-12));
     }
     @variant lg {
-      bottom: calc((100svh - 73px) / 2);
-      translate: 0 50%;
-      padding: 0 max(var(--gutter), (100% - var(--container-content)) / 2);
+      --foot: calc((100svh - 73px) / 2);
+      padding: 0 max(var(--gutter), (100% - var(--container-content)) / 2) var(--foot);
     }
     .meet-inner {
       display: block;
+      /* Before shot 3 it waits at the end, so the hero has no unseen layer to draw. */
+      [data-walk-inside] & {
+        position: sticky;
+        bottom: var(--foot);
+      }
+      @variant lg {
+        translate: 0 50%;
+      }
     }
     /* Still there for screen readers. */
     .shuttered-window {

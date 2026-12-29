@@ -102,6 +102,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     scrollLength = (phone ? walkLength.phone : walkLength.desktop) * tall;
     meetLength = meetModule.meetPlans[phone ? "phone" : "desktop"].length * tall;
     page.style.setProperty("--walk-after", `${meetLength}px`);
+    // The text of shot 3 stands on the phone bar, however tall that is.
+    page.style.setProperty("--walk-bar", `${phoneBar?.offsetHeight ?? 0}px`);
 
     const headerHeight = header.offsetHeight;
     const { offsetWidth: width, offsetHeight: height } = stage;
@@ -137,13 +139,12 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
         height: clear - headerHeight,
       },
       camera: cameras[phone ? "phone" : "desktop"],
-      // Where that text ends up when the foot of the section meets the foot of the picture.
+      // Counted on the smallest screen, with the browser's own bars showing.
       above:
-        meetText.getBoundingClientRect().top -
-        section.getBoundingClientRect().bottom +
-        height +
-        below -
-        lead,
+        screenHeight("svh") -
+        headerHeight -
+        meetText.offsetHeight -
+        parseFloat(getComputedStyle(meetText.closest(".meet")!).paddingBottom),
     };
     scene.resize(layout);
     // On desktop the closing text stands in the open ground beside the house, never on it.
@@ -167,6 +168,17 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     element.style.visibility = amount === 0 ? "hidden" : "";
   }
 
+  let meetShown = -1;
+  /** Hidden, it can still be read out and reached with the keyboard. */
+  function showMeetText(amount: number) {
+    if (amount === meetShown) return;
+    meetShown = amount;
+    meetText.style.opacity = String(amount);
+    meetText.style.pointerEvents = amount > 0.5 ? "auto" : "none";
+  }
+  const onMeetFocus = () => m < 1 && meetShown < 1 && goTo(2);
+  meetText.addEventListener("focusin", onMeetFocus);
+
   let groundSet = -1;
   /** The page's own blue is the ground, so the header and the edges never show a seam. */
   function setGround() {
@@ -178,6 +190,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   function movePage() {
     setGround();
+    page.toggleAttribute("data-walk-inside", m > 0);
     // The phone bar takes over once the main button has faded.
     page.toggleAttribute("data-main-faded", phone && y > 60);
     const { buttonsFade, lettersSwap } = timing;
@@ -192,6 +205,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     // On phones it would cover a letter, so it takes over when the letters go.
     const skipIn = phone ? smooth(at, lettersSwap.from, lettersSwap.to) : smooth(y, 8, 50);
     fade(panel, 1 - smooth(m, 0, 0.05));
+    showMeetText(smooth(m, meetModule.meetTiming.text.from, meetModule.meetTiming.text.to));
     fade(skip, skipIn * (1 - smooth(at, 0.72, 0.8)));
   }
 
@@ -306,6 +320,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   function clearStyles() {
     title.style.transform = "";
+    meetText.style.opacity = meetText.style.pointerEvents = "";
     for (const element of [...texts, letterButtons, skip, panel]) {
       element.style.opacity = "";
       element.style.visibility = "";
@@ -315,6 +330,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   function removeStage() {
     page.style.removeProperty("--walk-ground");
     page.removeAttribute("data-main-faded");
+    page.removeAttribute("data-walk-inside");
     window.removeEventListener("scroll", backToTop);
     delete page.dataset.walk;
     section.style.height = "";
@@ -332,6 +348,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     stopListening();
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
+    meetText.removeEventListener("focusin", onMeetFocus);
     canvas.removeEventListener("webglcontextlost", rest);
     canvas.style.height = "";
     clearStyles();
@@ -343,6 +360,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     if (stopped) return;
     stop();
     page.dataset.walk = "still";
+    // The flat window may be in view at once, where near-portrait.ts would not notice it.
+    if (meetText.getBoundingClientRect().top < window.innerHeight) page.dataset.portraitNear = "";
     window.addEventListener("scroll", backToTop, { passive: true });
     backToTop();
   }

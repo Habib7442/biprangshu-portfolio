@@ -8,7 +8,8 @@ export function watchPortrait() {
   if (!section) return;
   const watcher = new IntersectionObserver(
     ([entry]) => {
-      if (!entry.isIntersecting) return;
+      // In the walk the section covers the whole way, so being on screen says nothing.
+      if (!entry.isIntersecting || document.documentElement.dataset.walk === "on") return;
       document.documentElement.dataset.portraitNear = "";
       watcher.disconnect();
     },

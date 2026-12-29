@@ -62,10 +62,10 @@ function darken(data: Uint8Array, channel: number, rects: Rect[], { strength, re
   }
 }
 
-export function softShading() {
+export function softShading(items = furniture) {
   const { data, texture } = picture(softSize);
   for (const rects of stretches()) darken(data, 0, rects, { strength: 0.58, reach: 0.4 });
-  for (const item of furniture) {
+  for (const item of items) {
     if (item.kind === "rug") continue;
     darken(data, 1, [item], { strength: item.height > 0.6 ? 0.6 : 0.52, reach: 0.17 });
   }

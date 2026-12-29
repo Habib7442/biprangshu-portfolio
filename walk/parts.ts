@@ -28,6 +28,8 @@ export type Part = Rect & {
   each: number;
   /** Pieces that shot 3 replaces with its own. */
   group?: "front-door" | "portrait-window";
+  /** Which piece of furniture it belongs to. */
+  item?: string;
   /** Left out on the light level. */
   small?: boolean;
 };
@@ -289,7 +291,7 @@ function buildFurniture(): Part[] {
     const start = from + order[item.kind] * spread + wobble;
     return blocks(item).map(([x, z, w, d, y0, y1, colour, shape = "box"]): Part => {
       const small = Math.max(w, d) < 0.36 && item.kind !== "chair";
-      return { x, z, w, d, y0, y1, colour, shape, start, each, small };
+      return { x, z, w, d, y0, y1, colour, shape, start, each, small, item: item.id };
     });
   });
 }

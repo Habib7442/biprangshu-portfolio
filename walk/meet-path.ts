@@ -3,27 +3,56 @@
  * The path belongs to the unturned house, so it is the same for all 8 directions.
  * "m" is the place in this shot, 0 to 1.
  */
+import { furniture } from "@/lib/house/plan";
 import { curve, mix, radians, smooth } from "./math";
 
 export const eyeLevel = 1.55;
 /** The portrait window is taller than the drawn one. It changes while nobody can see it. */
 export const portraitWindow = { from: -2.4, to: -0.4, sill: 0.45, top: 2.35, inside: 4.9, outside: 5.25 };
 
+/**
+ * Furniture that stands somewhere else in this shot, in metres from its place in the plan.
+ * It moves together with the window, unseen. The last view then holds only the window, the
+ * wall and the floor, and the hero keeps its room as drawn.
+ */
+export const moves: Record<string, { x: number; z: number }> = {
+  sofa: { x: -1.15, z: 0 },
+  armchair: { x: -0.6, z: 0 },
+  "low-table": { x: -0.85, z: 0 },
+  rug: { x: -1.15, z: 0 },
+  plant: { x: -5.63, z: 0.02 },
+};
+export const meetFurniture = furniture.map((item) => {
+  const move = moves[item.id];
+  return move ? { ...item, x: item.x + move.x, z: item.z + move.z } : item;
+});
+
+/** Each shutter is two leaves that fold together, so an open one is a narrow panel beside him. */
+export type Fold = { swing: number; fold: number };
+/** The leaf at the hinge swings into the room; the other folds back against it on the way. */
+export function shutterFold(open: number, widest: number): Fold {
+  const swing = widest * open;
+  return { swing, fold: 180 * smooth(swing, 0, 110) };
+}
+
 export type MeetPlan = {
   /** Screens of scroll. */
   length: number;
-  /** The most the window may take of the width, and of the free height, in the last view.
-   * On phones its height and place follow from the text below it. */
-  fit: { across: number; down: number };
-  /** Where the middle of the window ends, as a share of the free part of the screen. */
-  place: { x: number; y: number };
+  /** The most the window with its open shutters may take of the width in the last view. */
+  across: number;
+  /** How wide that is, in metres at the wall. */
+  group: number;
+  /** How far the shutters open, in degrees. 180 is flat against the wall. */
+  shutters: number;
+  /** Where the middle of the window ends, as a share of the width. */
+  middle: number;
   /** Half the camera's opening in front of the door, as a tangent. */
   doorTan: number;
 };
 
 export const meetPlans: Record<"desktop" | "phone", MeetPlan> = {
-  desktop: { length: 1.6, fit: { across: 0.38, down: 0.64 }, place: { x: 0.28, y: 0.43 }, doorTan: 0.4 },
-  phone: { length: 1.3, fit: { across: 0.84, down: 1 }, place: { x: 0.5, y: 0.31 }, doorTan: 0.6 },
+  desktop: { length: 1.6, across: 0.48, group: 3.1, shutters: 166, middle: 0.27, doorTan: 0.4 },
+  phone: { length: 1.3, across: 0.96, group: 2.95, shutters: 115, middle: 0.5, doorTan: 0.6 },
 };
 
 export const meetTiming = {
@@ -34,6 +63,7 @@ export const meetTiming = {
   roomLight: { from: 0.12, to: 0.2 },
   leftShutter: { from: 0.58, to: 0.72 },
   rightShutter: { from: 0.67, to: 0.81 },
+  text: { from: 0.62, to: 0.74 },
 };
 
 /** The walk from the front step to the window. Yaw 180 looks in at the door, 270 at the window. */
@@ -44,10 +74,12 @@ const steps = [
   { m: 0.46, x: 0, z: -4.75, yaw: 184 },
   { m: 0.55, x: 0.06, z: -3.35, yaw: 199 },
   { m: 0.65, x: 0.25, z: -2.25, yaw: 224 },
-  { m: 0.76, x: 0.52, z: -1.65, yaw: 249 },
-  { m: 0.88, x: 0.75, z: -1.43, yaw: 265 },
-  { m: 1, x: 0.85, z: -1.4, yaw: 270 },
+  { m: 0.76, x: 0.68, z: -1.66, yaw: 249 },
+  { m: 0.88, x: 1.32, z: -1.43, yaw: 265 },
+  { m: 1, x: 1.7, z: -1.4, yaw: 270 },
 ];
+/** From the last camera to the wall with the window. */
+export const lastDistance = portraitWindow.inside - 1.7;
 
 /** How far the front door is from standing open, in degrees. 90 is shut. */
 export function doorTurn(m: number) {

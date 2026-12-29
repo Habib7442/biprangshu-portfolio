@@ -40,7 +40,6 @@ import {
   fromDoor,
   parts as allParts,
   shutters,
-  type Part,
   type PartShape,
 } from "./parts";
 import { bandWidths, createShading } from "./shade";
@@ -185,6 +184,8 @@ export const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
 /** The camera of shot 3, seen from the unturned house. */
 type MeetModule = typeof import("./meet");
 type Meet = import("./meet").Meet;
+type Arrangement = import("./meet").Arrangement;
+const asDrawn: Arrangement = { hidden: [], moved: {} };
 
 export async function createScene(
   canvas: HTMLCanvasElement,
@@ -386,7 +387,12 @@ export async function createScene(
   let curves = { height: (at: number) => at, swing: (at: number) => at, frame: (at: number) => at };
   let shadowKey = "";
   let partsKey = "";
-  let hidden: Partial<Record<NonNullable<Part["group"]>, boolean>> = {};
+  /**
+   * The house's own pieces: first as the hero moves them, then one ready copy for each
+   * arrangement of shot 3. Rewriting them on the way would make the graphics chip wait.
+   */
+  const pieces = [{ solids: solids.map(({ mesh }) => mesh), shutters: shutterMesh, arrangement: asDrawn }];
+  let copiesReady = false;
   let storedFor = NaN;
   const report: CameraReport = { height: 90, swing: 0, distance: 0, scale: 0 };
 
@@ -412,6 +418,7 @@ export async function createScene(
     }
     groundMaterial.needsUpdate = true;
     shadowKey = partsKey = "";
+    copiesReady = false;
   }
   applyLevel();
 
@@ -436,6 +443,16 @@ export async function createScene(
     if (gone) return;
     const built = meetModule.buildMeet({ house, palette, shading, solid, keep, instances, place });
     built.draw(0);
+    for (const arrangement of built.arrangements) {
+      const copy = (mesh: InstancedMesh) => {
+        const next = instances(mesh.geometry, mesh.count, mesh.material as Material);
+        next.instanceColor = mesh.instanceColor;
+        next.receiveShadow = mesh.receiveShadow;
+        next.visible = false;
+        return next;
+      };
+      pieces.push({ solids: solids.map(({ mesh }) => copy(mesh)), shutters: copy(shutterMesh), arrangement });
+    }
     if (layout) built.resize({ ...layout, phone: layout.width < 1024 });
     await prepare();
     if (!gone) meet = built;
@@ -577,26 +594,37 @@ export async function createScene(
     );
   }
 
-  function moveParts(at: number) {
-    const rise = (start: number, each: number) => settle((at - start) / each);
+  const riseAt = (at: number) => (start: number, each: number) => settle((at - start) / each);
 
-    for (const { list, mesh } of solids) {
+  function movePieces(at: number, { solids: meshes, shutters: panels, arrangement }: (typeof pieces)[number]) {
+    const rise = riseAt(at);
+    const { hidden, moved } = arrangement;
+    solids.forEach(({ list }, shape) => {
+      const mesh = meshes[shape];
       list.forEach((part, i) => {
-        const up = (level === "light" && part.small) || (part.group && hidden[part.group]) ? 0 : rise(part.start, part.each);
+        const gone = (level === "light" && part.small) || (part.group && hidden.includes(part.group));
+        const up = gone ? 0 : rise(part.start, part.each);
         const on = up > 0.0005 ? 1 : 0;
+        const move = part.item ? moved[part.item] : undefined;
         place(
           mesh,
           i,
-          part.x + part.w / 2,
+          part.x + part.w / 2 + (move?.x ?? 0),
           part.y0 * up,
-          part.z + part.d / 2,
+          part.z + part.d / 2 + (move?.z ?? 0),
           part.w * on,
           Math.max((part.y1 - part.y0) * up, 0.0001),
           part.d * on,
         );
       });
       mesh.instanceMatrix.needsUpdate = true;
-    }
+    });
+    moveShutters(at, rise, panels, hidden);
+  }
+
+  function moveParts(at: number) {
+    const rise = riseAt(at);
+    movePieces(at, pieces[0]);
 
     caps.forEach((cap, i) => {
       const up = rise(cap.start, cap.each);
@@ -624,15 +652,18 @@ export async function createScene(
       place(tileMesh, i, x, lift - 0.036, z, tile.w * on, 0.04, tile.d * on);
     });
     tileMesh.instanceMatrix.needsUpdate = true;
-
-    moveShutters(at, rise);
   }
 
-  function moveShutters(at: number, rise: (start: number, each: number) => number) {
-    const m = shutterMesh.instanceMatrix.array;
+  function moveShutters(
+    at: number,
+    rise: (start: number, each: number) => number,
+    panels: InstancedMesh,
+    hidden: Arrangement["hidden"],
+  ) {
+    const m = panels.instanceMatrix.array;
     const tall = heights.windowTop - heights.sill;
     shutters.forEach((shutter, index) => {
-      const up = shutter.group && hidden[shutter.group] ? 0 : rise(shutter.wallStart, timing.walls.each);
+      const up = shutter.group && hidden.includes(shutter.group) ? 0 : rise(shutter.wallStart, timing.walls.each);
       const closed = smooth(at, shutter.start, shutter.start + timing.shutters.each);
       const angle = Math.PI * 0.97 * (1 - closed);
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -692,7 +723,7 @@ export async function createScene(
         piece(5 + i, edge, width - edge * 2, low, low + step * 0.78, 0.03, 0.6);
       }
     });
-    shutterMesh.instanceMatrix.needsUpdate = true;
+    panels.instanceMatrix.needsUpdate = true;
   }
 
   function moveLight(at: number, m: number) {
@@ -783,12 +814,19 @@ export async function createScene(
       if (!meet) m = 0;
       if (m > 0) moveInside(m, doorAngle, layout);
       else moveCamera(at, doorAngle, layout);
-      hidden = meet?.hidden(m) ?? {};
-      const partsNow = `${at} ${Object.values(hidden)}`;
-      if (partsNow !== partsKey) {
-        partsKey = partsNow;
+      const stage = meet?.stage(m) ?? 0;
+      // In shot 3 the house stands as it does at the end of shot 2, so its caps and tiles stay put.
+      if (`${at}` !== partsKey) {
+        partsKey = `${at}`;
         moveParts(at);
       }
+      if (meet && !copiesReady) {
+        copiesReady = true;
+        pieces.slice(1).forEach((copy) => movePieces(1, copy));
+      }
+      pieces.forEach((set, i) => {
+        for (const mesh of [...set.solids, set.shutters]) mesh.visible = i === stage;
+      });
       meet?.draw(m);
       moveLight(at, m);
       moveLetters(at, chosen);

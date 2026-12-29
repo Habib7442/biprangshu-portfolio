@@ -57,14 +57,17 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **0 to 25%:** the hero text leaves first. The camera drops in one curve to eye level (1.55 m) in front of the marigold door. The door, which stood open in shot 2, swings shut on the way.
 - **20 to 36%:** the door swings open. Morning light falls through it onto the red floor.
 - **35 to 60%:** the camera walks in and turns slowly to the left, towards the living room side window. Its shutters are closed, with thin lines of light between the slats.
-- **58 to 81%:** the shutters open outwards, left first, then right, and the room gets brighter.
-- **80 to 100%:** the camera settles straight in front of the window. His portrait stands behind it on plain `wall` blue, framed by the shutters.
+- **58 to 81%:** the shutters fold open into the room, left first, then right. As they open, sunlight falls across the wall in soft slanted bands and a bright patch lands on the red floor. The text fades in at 62 to 74%.
+- **80 to 100%:** the camera settles straight in front of the window. His portrait stands behind the sill on plain `wall` blue, with an open shutter flat against the wall on each side. Only the window, the wall and the floor are in this view.
 - **Path:** the path belongs to the house, so it is the same for all 8 directions (`walk/meet-path.ts`). A unit test keeps it clear of walls, door, pots and furniture, and limits how fast it turns.
 - **The window** is 2.0 by 1.9 m here, taller than in the drawing. It changes behind the shut door, where nobody can see it, so shots 1 and 2 and the 2D plan keep the drawn size.
-- **Light:** outside, the sun stays in the east. Inside, the light always comes from the door and the window (`walk/room-light.ts`), so the room is equally bright for all 8 directions.
-- **Sides:** he looks to the right, so on desktop the window is on the left and the text on the right. On phones the window sits above the text and takes its size from the space there, so a longer text never covers him.
+- **Frame and sill:** a white frame on all four sides and a deep white sill, which hides the straight lower edge of the photo.
+- **Shutters:** two leaves on each side that fold together (`shutterFold`). Open, they lie almost flat against the wall on desktop and more angled on phones, and never cover him. A unit test keeps them clear of the wall, the furniture, each other and the camera.
+- **Furniture:** behind the shut door, with the window, the sofa, armchair, low table, rug and plant move to the left of the room (`moves` in `walk/meet-path.ts`), so they are seen on the way in but not in the last view. The hero and the 2D plan keep their places.
+- **Light:** outside, the sun stays in the east. Inside, the light belongs to the scene and not to the real sun (`walk/room-light.ts`), so the room is the same bright morning for all 8 directions. A wall in the sun is about `#f7f8fa`, in the shade a cool blue-grey of about `#aebfd6`, never beige.
+- **Sides:** he looks to the right, so on desktop the window is on the left and the text on the right. On phones the window sits above the text and takes its size from the space there, so a longer text never covers him. The text holds still, 16px above the phone bar, and fades in there. Reaching its button with the keyboard moves the page to the end of the shot.
 - **Text:** "Meet Biprangshu", one line, room for 3 to 4 lines of his own story (`story` in `lib/settings.ts`, hidden while empty), and a link to his page.
-- **Portrait:** one real photo, read from `portrait` in `lib/settings.ts`. The original is in `assets/portrait/`, outside `public/`. After replacing it, run `npm run portrait`: it crops, cleans only the cut-out edge, and writes web versions of at most 120 KB, never larger than the original. Never flip, stretch, recolour or retouch him. No light or tint of the scene touches the photo; it only gets a very soft shade from the window frame. The same photo is in the HTML with proper alt text.
+- **Portrait:** one real photo, read from `portrait` in `lib/settings.ts`. The original is in `assets/portrait/`, outside `public/`. After replacing it, run `npm run portrait`: it crops, cleans only the cut-out edge, and writes web versions of at most 120 KB, never larger than the original. Never flip, stretch, recolour or retouch him. No light or tint of the scene touches the photo; the soft shade of the window frame falls on the blue behind him only. The same photo is in the HTML with proper alt text.
 - **No photo:** the shutters open to plain blue and the page shows the text only. Never use a stand-in person.
 - **Still version:** the flat shuttered window beside the same text, on the same sides.
 
@@ -169,7 +172,7 @@ After an update nobody keeps the old scene: the 3D file has a new name with each
 
 Rules that keep it smooth:
 - Draw only when something changed. Stop fully when the stage is off screen or the tab is hidden.
-- Build all shapes once at the start. Create nothing while scrolling.
+- Build all shapes once at the start. Create nothing while scrolling. The moved furniture of shot 3 is a second, ready copy of the pieces; the walk only switches which copy shows.
 - Join shapes that share a colour, and repeat trees and chairs as copies of one shape.
 - Never make React re-render on scroll. The walk reads the scroll position itself.
 - Use the phone's largest screen height for the stage, so the address bar sliding away doesn't make it jump.

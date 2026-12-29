@@ -22,12 +22,31 @@ import { frontDoorLeaf } from "@/lib/house/drawing";
 import { heights } from "@/lib/house/plan";
 import type { Palette } from "./flat";
 import { mix, radians, smooth } from "./math";
-import { doorTurn, eyeLevel, meetPath, meetPlans, meetTiming, portraitWindow as opening, type HeroEnd } from "./meet-path";
-import { parts } from "./parts";
+import {
+  doorTurn,
+  eyeLevel,
+  lastDistance,
+  meetFurniture,
+  meetPath,
+  meetPlans,
+  meetTiming,
+  moves,
+  portraitWindow as opening,
+  shutterFold,
+  type HeroEnd,
+} from "./meet-path";
+import { type Part, parts } from "./parts";
 import type { Shading } from "./shade";
+import { softShading } from "./stored";
 
-export { meetPlans } from "./meet-path";
+export { meetPlans, meetTiming } from "./meet-path";
 export { roomLight } from "./room-light";
+
+/** What shot 3 leaves out of the house, and the furniture it moves. */
+export type Arrangement = {
+  hidden: NonNullable<Part["group"]>[];
+  moved: Record<string, { x: number; z: number }>;
+};
 
 type Tools = {
   house: Group;
@@ -45,16 +64,17 @@ export type MeetLayout = { width: number; height: number; free: { width: number;
   above: number;
 };
 
-const slats = 14;
-/** How far the shutters open. They stay in sight and frame him. */
-const openTurn = radians(82);
+/** Clear space round the window on phones, in CSS pixels. */
+const margin = 12;
+
+const slats = 13;
+const slatTilt = 0.5;
 
 const box = () => new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 
 export function buildMeet({ house, palette, shading, solid, keep, instances, place }: Tools) {
   const { from, to, sill, top, inside, outside } = opening;
   const tall = top - sill;
-  const thick = outside - inside;
 
   // The front door again, but on a hinge.
   const door = new Group();
@@ -76,53 +96,94 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
     });
   }
 
-  // The wall below and above the taller window.
+  // The wall below and above the taller window, its frame and its deep sill.
   const wall = new Group();
   house.add(wall);
-  const ends = instances(box(), 2, solid, wall);
-  [[0, sill], [top, heights.wall]].forEach(([low, high], i) => {
-    ends.setColorAt(i, palette.white);
-    place(ends, i, inside + thick / 2, low, (from + to) / 2, thick, high - low, to - from);
-  });
+  const centre = (from + to) / 2;
+  const casing = 0.12;
+  const front = inside - 0.05;
+  const across = to - from;
+  /** From the room outwards, bottom, top, middle and width along the wall. */
+  const lining = 0.05;
+  const boards: [number, number, number, number, number, number][] = [
+    [inside, outside, 0, sill, centre, across],
+    [inside, outside, top, heights.wall, centre, across],
+    [front, inside + 0.02, sill, top, from - casing / 2, casing],
+    [front, inside + 0.02, sill, top, to + casing / 2, casing],
+    [front, inside + 0.02, top, top + casing, centre, across + casing * 2],
+    [front, inside + 0.02, sill - 0.17, sill - 0.07, centre, across + casing * 2],
+    [outside - 0.08, outside, sill, top, from + lining / 2, lining],
+    [outside - 0.08, outside, sill, top, to - lining / 2, lining],
+    [outside - 0.08, outside, top - lining, top, centre, across],
+    [inside - 0.16, outside + 0.1, sill - 0.07, sill, centre, across + casing * 2 + 0.14],
+  ];
+  // Painted wood is a brighter white than the wall in the shade.
+  const painted = keep(shading.lambert({ emissive: palette.white, emissiveIntensity: 0.42 }));
+  const wallPieces = 2;
+  for (const [list, material] of [[boards.slice(0, wallPieces), solid], [boards.slice(wallPieces), painted]] as const) {
+    const mesh = instances(box(), list.length, material, wall);
+    list.forEach(([near, far, low, high, z, w], i) => {
+      mesh.setColorAt(i, palette.white);
+      place(mesh, i, (near + far) / 2, low, z, far - near, high - low, w);
+    });
+  }
 
-  // Two shutters: a frame, slats, and the daylight that shows between them.
-  const half = (to - from) / 2;
-  const edge = 0.085;
-  const wood = keep(shading.lambert({ emissive: palette.shutter, emissiveIntensity: 0.2 }));
-  const lightSheet = keep(new BoxGeometry(0.004, 1, 1));
-  const lightPaint = keep(new MeshBasicMaterial({ color: palette["wall-soft"] }));
+  // Two folding shutters of two leaves each: a frame, slats, and the daylight between them.
+  const leafWide = across / 4 - 0.004;
+  const leafThick = 0.045;
+  const edge = 0.07;
+  const leafTall = tall - 0.012;
+  const wood = keep(shading.lambert({ emissive: palette.shutter, emissiveIntensity: 0.16 }));
+  const backing = keep(new BoxGeometry(0.004, 1, 1));
   const shutters = [
     { hinge: from, side: 1 },
     { hinge: to, side: -1 },
   ].map(({ hinge, side }) => {
-    const group = new Group();
-    group.position.set(outside - 0.06, sill, hinge);
-    wall.add(group);
-    const mesh = instances(box(), 4 + slats, wood, group);
-    const width = half - 0.006;
-    const middle = (side * width) / 2;
-    const put = (i: number, y: number, h: number, z: number, d: number, w = 0.055) => {
-      mesh.setColorAt(i, palette.shutter);
-      place(mesh, i, 0, y, z, w, h, d);
+    // Bright daylight behind closed slats. Folded open it is the dark between them.
+    const behind = keep(new MeshBasicMaterial({ color: palette["wall-soft"] }));
+    const leaf = (parent: Group) => {
+      const mesh = instances(box(), 4 + slats, wood, parent);
+      const middle = (side * leafWide) / 2;
+      const put = (i: number, y: number, h: number, z: number, d: number) => {
+        mesh.setColorAt(i, palette.shutter);
+        place(mesh, i, 0, y, z, leafThick, h, d);
+      };
+      put(0, 0, leafTall, (side * edge) / 2, edge);
+      put(1, 0, leafTall, side * (leafWide - edge / 2), edge);
+      put(2, 0, edge, middle, leafWide - edge * 2);
+      put(3, leafTall - edge, edge, middle, leafWide - edge * 2);
+      const step = (leafTall - edge * 2) / slats;
+      const [lean, stand] = [Math.sin(slatTilt), Math.cos(slatTilt)];
+      for (let i = 0; i < slats; i++) {
+        const at = 4 + i;
+        const high = step * 0.86;
+        put(at, edge + i * step + step * 0.07, high, middle, leafWide - edge * 2);
+        // Leaning away at the top, so each slat's face looks up and catches the light.
+        const m = mesh.instanceMatrix.array;
+        const o = at * 16;
+        const thin = 0.014;
+        [m[o], m[o + 1], m[o + 4], m[o + 5]] = [stand * thin, -lean * thin, lean * high, stand * high];
+        m[o + 12] = (-lean * high) / 2;
+      }
+      const sheet = new Mesh(backing, behind);
+      sheet.scale.set(1, leafTall - edge * 2, leafWide - edge * 2);
+      sheet.position.set(leafThick / 2 - 0.004, leafTall / 2, middle);
+      parent.add(sheet);
     };
-    put(0, 0, tall, (side * edge) / 2, edge);
-    put(1, 0, tall, side * (width - edge / 2), edge);
-    put(2, 0, edge, middle, width - edge * 2);
-    put(3, tall - edge, edge, middle, width - edge * 2);
-    const step = (tall - edge * 2) / slats;
-    for (let i = 0; i < slats; i++) {
-      const at = 4 + i;
-      put(at, edge + i * step + step * 0.1, step * 0.84, middle, width - edge * 2, 0.022);
-      // Leaning out at the foot, like real slats, so they catch the light from the room.
-      const m = mesh.instanceMatrix.array;
-      m[at * 16 + 4] = -0.35 * step;
-    }
-    // Bright daylight behind the slats, or his dark suit would show between them.
-    const light = new Mesh(lightSheet, lightPaint);
-    light.scale.set(1, tall - edge * 2, width - edge * 2);
-    light.position.set(0.012, tall / 2, middle);
-    group.add(light);
-    return { group, side };
+    const first = new Group();
+    first.position.set(front - leafThick / 2 - 0.012, sill + 0.006, hinge);
+    wall.add(first);
+    leaf(first);
+    // The second leaf turns on the edge where the two meet, on the side they fold to.
+    const second = new Group();
+    const pin = leafThick / 2 + 0.003;
+    second.position.set(pin, 0, side * leafWide);
+    first.add(second);
+    const shifted = new Group();
+    shifted.position.x = -pin;
+    second.add(shifted);
+    leaf(shifted);
+    return { first, second, side, behind };
   });
 
   // Plain wall blue behind him, wide enough to fill the window from every place on the way.
@@ -138,25 +199,26 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
     outsideGroup.add(mesh);
     return mesh;
   };
-  const centre = (from + to) / 2;
   sheet(flat(palette.wall), 6.7, 1.35, centre, 9, 2.7, 1);
 
-  // A very soft shade from the window frame on what stands behind it.
-  const size = 48;
+  // A soft shade from the window frame on the blue. He is drawn after it, so it never touches him.
+  const size = 96;
   const data = new Uint8Array(size * size * 4);
   for (let i = 0; i < size * size; i++) {
     const [u, v] = [(i % size) / (size - 1), Math.floor(i / size) / (size - 1)];
-    const dark = Math.max(Math.exp(-(1 - v) / 0.07), 0.7 * Math.exp(-Math.min(u, 1 - u) / 0.05));
+    const near = (away: number, reach: number) => Math.exp(-((away / reach) ** 2));
+    const dark = 1 - (1 - near(1 - v, 0.2)) * (1 - 0.8 * near(u, 0.16)) * (1 - 0.45 * near(1 - u, 0.1));
     data.set([255, 255, 255, 255 * dark], i * 4);
   }
   const shade = keep(new DataTexture(data, size, size));
   shade.magFilter = shade.minFilter = LinearFilter;
   shade.needsUpdate = true;
   const shadeMaterial = flat(palette.neel, shade);
-  shadeMaterial.opacity = 0.3;
+  shadeMaterial.opacity = 0.24;
   shadeMaterial.depthWrite = false;
-  sheet(shadeMaterial, outside + 0.005, sill + tall / 2, centre, to - from, tall, 3);
+  sheet(shadeMaterial, outside + 0.005, sill + tall / 2, centre, across, tall, 2);
 
+  /** Where eye level ends, as a share of the free part of the screen. */
   let endY = 0;
   let path: ReturnType<typeof meetPath> | null = null;
   let layout: MeetLayout | null = null;
@@ -177,7 +239,11 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
   };
   const portraitMaterial = flat(null, picture(empty));
   portraitMaterial.premultipliedAlpha = true;
-  const portrait = sheet(portraitMaterial, outside + 1.1, 1.2, centre - 0.13, 1, 1, 2);
+  const portrait = sheet(portraitMaterial, outside + 0.45, 1.2, centre + 0.06, 1, 1, 3);
+
+  // The soft shade round furniture lies elsewhere once the furniture has moved.
+  const drawnShade = shading.uniforms.softShade.value;
+  const movedShade = keep(softShading(meetFurniture));
 
   return {
     resize(next: MeetLayout) {
@@ -191,15 +257,21 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
       copy.width = image.naturalWidth;
       copy.height = image.naturalHeight;
       copy.getContext("2d")!.drawImage(image, 0, 0);
-      const width = 2.42;
+      const width = 2.34;
       const high = (width * copy.height) / copy.width;
       portrait.scale.set(width, high, 1);
-      portrait.position.y = 0.15 + high / 2;
+      // Its straight lower edge stays out of sight behind the sill.
+      portrait.position.y = 0.2 + high / 2;
       return (portraitMaterial.map = picture(copy));
     },
-    hidden: (m: number) => ({ "front-door": m > 0, "portrait-window": m >= meetTiming.windowSwap }),
+    /** How the house's own pieces stand: 0 as in the hero, then the arrangements below. */
+    stage: (m: number) => (m <= 0 ? 0 : m < meetTiming.windowSwap ? 1 : 2),
+    arrangements: [
+      { hidden: ["front-door"], moved: {} },
+      { hidden: ["front-door", "portrait-window"], moved: moves },
+    ] as Arrangement[],
     /** Changes whenever something that throws a shadow has moved. */
-    shadowKey: (m: number) => (m > 0 ? doorTurn(m).toFixed(1) : ""),
+    shadowKey: (m: number) => (m > 0 ? doorTurn(m).toFixed(1) + (m >= meetTiming.windowSwap) : ""),
     /** Everything but the camera. */
     draw(m: number) {
       const active = m > 0;
@@ -208,8 +280,15 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
       wall.visible = outsideGroup.visible = m >= meetTiming.windowSwap;
       const { roomLight, leftShutter, rightShutter, doorOpens } = meetTiming;
       const open = [leftShutter, rightShutter].map(({ from: a, to: b }) => smooth(m, a, b));
-      shutters.forEach(({ group, side }, i) => (group.rotation.y = side * openTurn * open[i]));
-      const { room } = shading.uniforms;
+      const widest = meetPlans[layout?.phone ? "phone" : "desktop"].shutters;
+      shutters.forEach(({ first, second, side, behind }, i) => {
+        const { swing, fold } = shutterFold(open[i], widest);
+        first.rotation.y = -side * radians(swing);
+        second.rotation.y = side * radians(fold);
+        behind.color.lerpColors(palette["wall-soft"], palette["shutter-deep"], smooth(open[i], 0.1, 0.6));
+      });
+      const { room, softShade } = shading.uniforms;
+      softShade.value = m >= meetTiming.windowSwap ? movedShade : drawnShade;
       room.value.set(
         smooth(m, roomLight.from, roomLight.to),
         smooth(m, doorOpens.from, doorOpens.to),
@@ -223,16 +302,23 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
       if (!path || start.yaw !== hero?.yaw || start.distance !== hero.distance) {
         hero = start;
         const { width, height, phone, free, above } = layout!;
-        const room = phone ? above * 0.86 : free.height * plan.fit.down;
-        const scale = Math.min((width * plan.fit.across) / (to - from), room / tall);
-        // Eye level is a little above the middle of the window.
-        if (phone) endY = (above / 2 - (eyeLevel - (sill + top) / 2) * scale) / free.height;
-        // The camera ends 4.05 m from the window's inner edge.
-        path = meetPath(start, height / 2 / (scale * 4.05), plan.doorTan);
+        const byWidth = (width * plan.across) / plan.group;
+        // Desktop keeps a strip of red floor below the wall. Phones fit the frame above the text.
+        // The open shutters stand nearer than the wall, so they reach a little lower.
+        const frame = { top: top + casing, foot: sill - 0.2 };
+        const byHeight = phone
+          ? (above - 2 * margin) / (frame.top - frame.foot)
+          : (free.height * 0.8) / heights.wall;
+        const scale = Math.min(byWidth, byHeight);
+        // The header hides the top of the wall, so eye level can't be lower than this.
+        const lowest = (heights.wall - eyeLevel) * scale - 4;
+        const centred = above / 2 - (eyeLevel - (frame.top + frame.foot) / 2) * scale;
+        endY = Math.min(phone ? centred : lowest, lowest) / free.height;
+        path = meetPath(start, height / 2 / (scale * lastDistance), plan.doorTan);
       }
       const centred = smooth(m, 0, 0.22);
       const aside = smooth(m, 0.45, 0.95);
-      const end = { x: plan.place.x, y: layout!.phone ? endY : plan.place.y };
+      const end = { x: plan.middle, y: endY };
       return {
         ...path(m),
         place: {

@@ -161,7 +161,8 @@ export function createShading(soft: Texture, sunless: Texture, roomLight: string
           // Sunlight on white walls is a little cooler, or they look beige. Shaded walls stay as they are.
           `outgoingLight += reflectedLight.directDiffuse * vec3( 0.07, 0.16, 0.27 )
             * smoothstep( 0.6, 0.68, min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) );
-          outgoingLight = mix( outgoingLight, diffuseColor.rgb * roomLight( vHouse, normalize( vHouseNormal ) ) + 0.6 * totalEmissiveRadiance, inRoom( vHouse ) );
+          // Worked out only when it shows, or the hero would pay for it too.
+          if ( room.x > 0.0 ) outgoingLight = mix( outgoingLight, roomPaint( diffuseColor.rgb ) * roomLight( vHouse, normalize( vHouseNormal ), whiteness( diffuseColor.rgb ) ) + 0.6 * totalEmissiveRadiance, inRoom( vHouse ) );
           outgoingLight *= mix( softTint, vec3( 1.0 ), softShading() );
 #include <opaque_fragment>`,
         );

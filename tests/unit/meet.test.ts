@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { frontDoorLeaf } from "@/lib/house/drawing";
 import { furniture, solidRects, walls, type Rect } from "@/lib/house/plan";
 import { radians } from "@/walk/math";
-import { doorTurn, meetPath, meetPlans } from "@/walk/meet-path";
+import {
+  doorTurn,
+  meetFurniture,
+  meetPath,
+  meetPlans,
+  meetTiming,
+  portraitWindow,
+  shutterFold,
+} from "@/walk/meet-path";
 import { pots } from "@/walk/outside";
 
 /** The hero ends on one side of the door or the other; the rest of the way is shared. */
@@ -43,7 +51,7 @@ describe.each(starts)("the way in ($name)", ({ plan, ...hero }) => {
         expect(fromDoor(m, x, z)).toBeGreaterThan(0.6);
       }
       if (y < 1.7) {
-        for (const item of furniture) {
+        for (const item of m < meetTiming.windowSwap ? furniture : meetFurniture) {
           if (item.height > 0.45) expect(away(item, x, z), item.id).toBeGreaterThan(0.3);
         }
         for (const pot of pots) expect(away(pot, x, z)).toBeGreaterThan(0.6);
@@ -65,5 +73,42 @@ describe.each(starts)("the way in ($name)", ({ plan, ...hero }) => {
       before = now;
     }
     expect(before.yaw).toBeCloseTo(270, 0);
+  });
+});
+
+describe.each([meetPlans.desktop, meetPlans.phone])("the folding shutters", ({ shutters: widest }) => {
+  const leaf = (portraitWindow.to - portraitWindow.from) / 4;
+  /** The fold and the free edge: how far into the room, and how far from the hinge along the wall. */
+  const edges = (open: number) => {
+    const { swing, fold } = shutterFold(open, widest);
+    const [a, b] = [radians(swing), radians(swing - fold)];
+    const joint = { room: Math.sin(a) * leaf, along: Math.cos(a) * leaf };
+    return [joint, { room: joint.room + Math.sin(b) * leaf, along: joint.along + Math.cos(b) * leaf }];
+  };
+
+  it("close the window exactly and end beside it, never in front of him", () => {
+    expect(edges(0)[1].along).toBeCloseTo(leaf * 2);
+    for (const { along } of edges(1)) expect(along).toBeLessThan(0.01);
+  });
+
+  it("pass through nothing while they open", () => {
+    const camera = meetPath({ yaw: 145, pitch: 36, distance: 54, tan: 0.114 }, 0.43, 0.4);
+    for (let m = meetTiming.leftShutter.from; m <= 1; m += 0.005) {
+      const { x, z } = camera(m);
+      for (const open of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]) {
+        for (const { room, along } of edges(open)) {
+          // Never back through the wall or the glass line, and never over to the other shutter.
+          expect(room).toBeGreaterThan(-0.001);
+          expect(along).toBeLessThan(leaf * 2 + 0.001);
+          for (const at of [portraitWindow.from + along, portraitWindow.to - along]) {
+            const front = portraitWindow.inside - 0.1 - room;
+            expect(Math.hypot(front - x, at - z)).toBeGreaterThan(1);
+            for (const item of meetFurniture) {
+              if (item.height > portraitWindow.sill) expect(away(item, front, at), item.id).toBeGreaterThan(0.1);
+            }
+          }
+        }
+      }
+    }
   });
 });
