@@ -43,3 +43,36 @@ export function ChevronIcon({ className }: { className?: string }) {
     </Icon>
   );
 }
+
+export function BookIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M3 5h16v14H3zM3 10h16M7 3v3M15 3v3" />
+    </Icon>
+  );
+}
+
+export function ChatIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M3 4h16v11h-9l-4 4v-4H3z" />
+    </Icon>
+  );
+}
+
+export function CallIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M4 3h4l2 5-2.5 1.5a10 10 0 0 0 5 5L14 12l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 3 4a1 1 0 0 1 1-1z" />
+    </Icon>
+  );
+}
+
+/** A plan with three rooms. */
+export function RoomsIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M3 3h16v16H3zM11 3v16M11 11h8" />
+    </Icon>
+  );
+}

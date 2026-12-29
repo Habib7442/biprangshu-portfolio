@@ -16,7 +16,7 @@ const variants = {
 
 const sizes = {
   regular: "min-h-button px-4",
-  main: "min-h-button-main px-6",
+  main: "min-h-button-main px-4 sm:px-6",
 } as const;
 
 type Style = {

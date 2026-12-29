@@ -20,6 +20,10 @@ export function Hero() {
 
   return (
     <>
+      {/* Only seen when reached with the keyboard. */}
+      <a href="#packages" className="type-label sr-only z-30 bg-paper focus:not-sr-only focus:absolute focus:m-2 focus:p-3">
+        {t("actions.skipWalk")}
+      </a>
       {/* data-blue-header makes the header the same colour (see globals.css). */}
       <section data-blue-header data-walk-section className="hero relative">
         <div data-walk-stage className="hero-stage isolate">

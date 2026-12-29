@@ -15,7 +15,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
     <>
       <a
         href="#main"
-        className="type-label sr-only z-30 bg-paper p-3 focus:not-sr-only focus:absolute"
+        className="type-label sr-only z-30 bg-paper focus:not-sr-only focus:absolute focus:m-2 focus:p-3"
       >
         {t("actions.skip")}
       </a>

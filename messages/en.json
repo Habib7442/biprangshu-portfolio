@@ -9,7 +9,11 @@
   "actions": {
     "book": "Book",
     "whatsapp": "WhatsApp",
-    "skip": "Skip to main content"
+    "skip": "Skip to main content",
+    "skipWalk": "Skip the walk",
+    "quick": "Quick actions",
+    "call": "Call",
+    "services": "Services"
   },
   "nav": {
     "main": "Main",
@@ -78,6 +82,34 @@
     "factory": "Quoted by size after a short form.",
     "plot": "Before you buy the land or finalise the drawing.",
     "online": "Send a plan from anywhere, talk on a video call."
+  },
+  "packages": {
+    "title": "Packages and fees",
+    "line": "The price is shown before you book. You pay Biprangshu directly.",
+    "from": "From {price}",
+    "onRequest": "On request",
+    "book": "Book",
+    "quote": "Get a quote"
+  },
+  "visits": {
+    "title": "Upcoming visits",
+    "book": "Book a visit slot"
+  },
+  "tip": {
+    "title": "Vastu tip for today",
+    "ask": "Ask on WhatsApp"
+  },
+  "cities": {
+    "title": "Where he works"
+  },
+  "reviews": {
+    "title": "What clients say"
+  },
+  "questions": {
+    "title": "Common questions"
+  },
+  "closing": {
+    "title": "Ready to have your space checked?"
   },
   "notFound": {
     "metaTitle": "Page not found | Biprangshu Bhattacharjee",

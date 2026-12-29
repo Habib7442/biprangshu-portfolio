@@ -1,8 +1,8 @@
 import portrait from "./portrait.json";
 
 /**
- * Contact details, all still to be confirmed by Biprangshu.
- * Leave a value empty until he confirms it: anything empty is hidden on the site.
+ * Contact details, as published on the contact page of astrokraft.online (read Dec 29, 2026).
+ * Biprangshu still has to confirm them for this site. Anything empty is hidden on the site.
  */
 export type SiteSettings = {
   /** With country code, for example +91 and then 10 digits. */
@@ -27,11 +27,11 @@ export type SiteSettings = {
 };
 
 export const settings: SiteSettings = {
-  phone: "",
-  whatsappNumber: "",
-  email: "",
-  officeAddress: "",
-  hours: "",
+  phone: "+91 60017 30761",
+  whatsappNumber: "+91 60017 30761",
+  email: "vastubipra@gmail.com",
+  officeAddress: "Rangirkhari, Silchar, Assam 788005",
+  hours: "Monday to Saturday, 10 am to 8 pm",
   social: {
     youtube: "",
     instagram: "",

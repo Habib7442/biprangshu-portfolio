@@ -81,6 +81,7 @@
   /* Widths */
   --container-content: 1240px;
   --container-text: 65ch;
+  --container-tip: 24em; /* a large sentence, in its own size */
   --breakpoint-sm: 40rem; /* 640px: tablet */
   --breakpoint-md: 48rem; /* 768px: the phone bar stops here (PRD 8.3) */
   --breakpoint-lg: 64rem; /* 1024px: desktop */

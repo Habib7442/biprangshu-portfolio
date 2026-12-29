@@ -109,6 +109,11 @@ Built, all five stops. `docs/reference/lane-look.png` was the target; it is neve
 - **Stop words:** Home, Shop, Factory, Plot, Online in one row under the text. The current one is bold with a marigold line. Each is a button with a tap area of at least 44px, and takes the visitor to its stop.
 - **Still version:** the five services as rooms of one plan (`DESIGN.md`, Service rooms), with the same texts and links.
 
+### Below the walk
+Until shot 5 is built the walk ends on blue. The quick action bar stands on the same blue, and the last shadows fade out just above it, so no edge shows. White begins with "Packages and fees". A "Skip the walk" link leads there; it is seen only when reached with the keyboard. The sections below are laid out only when they are nearly in view (`content-visibility`), so they don't slow the start of the walk.
+
+The words, prices and cities are in `lib/content/local.ts`, with the field names of `schema.sql`. Prices, what is included, three answers and the contact details come from Biprangshu's listing on astrokraft.online; he still has to confirm them. `lib/content/samples.ts` fills empty lists in development only, and tests keep it out of the build.
+
 ### Shot 5: The report (1.0)
 - **See:** the sheet from above. Plain pencil circles and lines draw themselves on the plan. No readable advice, because that would be inventing his.
 - **Text:** "How a consultation goes", 4 steps.

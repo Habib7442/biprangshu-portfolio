@@ -14,12 +14,13 @@ test("home page, menus and phone bar work", async ({ page }, { project }) => {
 
   const bar = page.getByRole("navigation", { name: "Book or message" });
   // Phones show one Book button at a time: the page's own, then the bar.
-  const books = page.getByRole("link", { name: /^Book/ }).filter({ visible: true });
+  const top = page.locator("header, [data-walk-section], .phone-bar");
+  const books = top.getByRole("link", { name: /^Book/ }).filter({ visible: true });
   await expect(bar).toBeHidden();
   if (phone) await expect(books).toHaveCount(1);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(bar).toBeVisible({ visible: phone });
-  await expect(page.getByRole("link", { name: "Book a consultation" })).not.toBeInViewport();
+  await expect(top.getByRole("link", { name: "Book a consultation" })).not.toBeInViewport();
   await page.evaluate(() => window.scrollTo(0, 0));
 
   // The same menu check covers the phone menu and the desktop services menu.
@@ -48,7 +49,7 @@ test("choosing a direction marks it and goes along to booking", async ({ page })
   await page.goto("/");
   const compass = page.getByRole("group", { name: "Which way does your main door face?" });
   await expect(compass.getByRole("button")).toHaveCount(8);
-  const book = page.getByRole("link", { name: "Book a consultation" });
+  const book = page.locator("[data-walk-section]").getByRole("link", { name: "Book a consultation" });
   // East is only the starting picture, so booking must not hear about it.
   await expect(compass.getByRole("button", { pressed: true })).toHaveAccessibleName("East");
   await expect(book).toHaveAttribute("href", "/book");

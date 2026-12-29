@@ -77,7 +77,7 @@ Widths: phone under 640px, tablet 640 to 1023px, desktop 1024px and up. Design a
 |---|---|
 | **Button** | Red books. Green opens WhatsApp. Outline is everything else. White outline or white fill on dark. 48px high, 56px for the main one. One red button per area, except the rate card. Loading: label changes ("Booking…") and the button is disabled |
 | **Door compass** | A white disc with a `wall-soft` circle and small ticks. North at the top, the coloured plan turns, 8 plain letters with tap areas of at least 44px, a marigold circle behind the chosen one. Starts facing east. Text below reads "Main door faces east, Purba". Never says a direction is good or bad. In the booking form it has "I don't know" beside it |
-| **Quick action bar** | Book, WhatsApp, Call, Services. One row at 360px |
+| **Quick action bar** | Book, WhatsApp, Call, Services. One row at 360px. One without a number is hidden and the others fill the row |
 | **Sticky phone bar** | Book and WhatsApp, white, 1px top line. Leaves room for the phone's home bar. Hidden on `/book` and `/admin`. On a page with its own main Book button it appears only once that button has gone, and the header's Book button is hidden on phones, so only one shows at a time |
 | **Visit strip** | Marigold band, one line per trip, two at most |
 | **Service rooms** | Five services as rooms of one plan with 6px walls and door gaps. The plot sits outside with a dashed green boundary. The whole room is the link. Used on `/vastu-consultation`, and on home for the still level |
@@ -85,7 +85,9 @@ Widths: phone under 640px, tablet 640 to 1023px, desktop 1024px and up. Design a
 | **Steps** | A dimension line with numbered points. Only for real sequences |
 | **Shuttered window** | Green shutters framing his portrait on `wall` blue, inside a 6px neel border. Shows nothing without a real photo. Used once per page at most |
 | **City list** | Large names in rows, visit type on the right |
-| **Questions** | Rows that open, plus and minus sign |
+| **Questions** | Rows that open, plus and minus sign. They work without JavaScript |
+| **Rows** | A 2px line on top, 1px lines between. Under the pointer a row turns `wall-soft`, or `wall` on a pale section |
+| **Section colours (home)** | Packages white, tip indigo, then white and pale blue take turns, closing on `wall`. The turns follow what is shown (`components/home/tones.ts`), so neighbours never match when a section is hidden |
 | **Slot picker** | Days in a row, times below. Chosen is marigold. Full days are struck through, not hidden. "Times shown in India time (IST)" |
 | **Field** | Label above, always visible. 50px high, 18px text. Error below, says how to fix it |
 | **File upload** | Drop area with a dashed neel line, list of files with size, progress and remove |
