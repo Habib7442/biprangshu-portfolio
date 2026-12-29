@@ -36,10 +36,10 @@ import {
   type HeroEnd,
 } from "./meet-path";
 import { type Part, parts } from "./parts";
+import { drift } from "./shots";
 import type { Shading } from "./shade";
 import { softShading } from "./stored";
 
-export { meetPlans, meetTiming } from "./meet-path";
 export { roomLight } from "./room-light";
 
 /** What shot 3 leaves out of the house, and the furniture it moves. */
@@ -297,7 +297,7 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
       );
     },
     /** Where the camera stands, with the middle of the picture as a share of the screen. */
-    view(m: number, start: HeroEnd, place: { x: number; y: number }) {
+    view(m: number, start: HeroEnd, place: { x: number; y: number }, drifted: number) {
       const plan = meetPlans[layout!.phone ? "phone" : "desktop"];
       if (!path || start.yaw !== hero?.yaw || start.distance !== hero.distance) {
         hero = start;
@@ -319,8 +319,10 @@ export function buildMeet({ house, palette, shading, solid, keep, instances, pla
       const centred = smooth(m, 0, 0.22);
       const aside = smooth(m, 0.45, 0.95);
       const end = { x: plan.middle, y: endY };
+      const camera = path(m);
       return {
-        ...path(m),
+        ...camera,
+        x: camera.x + drift.forward * drifted,
         place: {
           x: mix(mix(place.x, 0.5, centred), end.x, aside),
           y: mix(mix(place.y, layout!.phone ? 0.44 : 0.52, centred), end.y, aside),

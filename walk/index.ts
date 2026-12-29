@@ -4,7 +4,8 @@ import { compass } from "@/lib/house/drawing";
 import { createSpeedCheck, firstLevel, type Level } from "./levels";
 import { clamp01, smooth } from "./math";
 import { createScene, pause, type Layout, type WalkScene } from "./scene";
-import { cameras, easeRate, timing, turnSeconds, walkLength } from "./shots";
+import { cameras, easeRate, shotList, timing, turnSeconds, type ShotName } from "./shots";
+import { createTimeline, fadePanel, waitForPanel } from "./timeline";
 
 export type WalkView = {
   scene: WalkScene;
@@ -66,9 +67,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     return null;
   }
 
-  let scrollLength = 1;
-  /** The same for shot 3. */
-  let meetLength = 1;
+  let timeline = createTimeline(shotList, "desktop", 1, 0);
   /** How far a small phone scrolls to see the whole compass, before the walk begins. */
   let lead = 0;
   let sharpness: "first" | "best" | "low" = "first";
@@ -88,19 +87,18 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   let running = false;
   const listeners: ((seconds: number) => void)[] = [];
 
-  const target = () => Math.min(Math.max(window.scrollY, 0), lead + scrollLength + meetLength);
+  const target = () => Math.min(Math.max(window.scrollY, 0), timeline.end);
   function moveTo(next: number) {
     y = next;
-    at = clamp01((y - lead) / scrollLength);
-    m = clamp01((y - lead - scrollLength) / meetLength);
+    at = timeline.part("house", y);
+    m = timeline.part("meet", y);
   }
 
   function measure() {
     phone = window.innerWidth < 1024;
     const tall = screenHeight("lvh");
-    scrollLength = (phone ? walkLength.phone : walkLength.desktop) * tall;
-    meetLength = meetModule.meetPlans[phone ? "phone" : "desktop"].length * tall;
-    page.style.setProperty("--walk-after", `${meetLength}px`);
+    // The panels are measured where they lie at the end of the section, not where they hold still.
+    delete page.dataset.walkPanel;
     // The text of shot 3 stands on the phone bar, however tall that is.
     page.style.setProperty("--walk-bar", `${phoneBar?.offsetHeight ?? 0}px`);
 
@@ -111,9 +109,11 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     const clear = screenHeight("svh") - (phoneBar?.offsetHeight ?? 0);
     const holdAt = Math.min(headerHeight, clear - (phone ? content.offsetHeight : height));
     lead = headerHeight - holdAt;
+    timeline = createTimeline(shotList, phone ? "phone" : "desktop", tall, lead);
+    page.style.setProperty("--walk-after", `${timeline.end - timeline.span("house-hold").start}px`);
     // Held higher up, the stage can end above the foot of the screen. The house may not.
     const below = Math.max(0, tall - holdAt - height);
-    section.style.height = `${scrollLength + meetLength + height + below}px`;
+    section.style.height = `${timeline.length + height + below}px`;
     stage.style.top = `${holdAt}px`;
     canvas.style.height = `${height + below}px`;
 
@@ -151,7 +151,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     // The text stands on the bare ground there, so shadows keep clear of it. This is its place at
     // the end of the walk, when the foot of the section meets the foot of the picture.
     const text = panel.firstElementChild!.getBoundingClientRect();
-    const up = section.getBoundingClientRect().bottom - layout.height - meetLength;
+    const up = section.getBoundingClientRect().bottom - layout.height;
     scene.keepClear(phone ? null : new DOMRect(text.x, text.y - up, text.width, text.height));
     // Its place without our own shift, which would otherwise be measured too.
     title.style.transform = "";
@@ -167,15 +167,28 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     element.style.visibility = amount === 0 ? "hidden" : "";
   }
 
-  let meetShown = -1;
-  /** Hidden, it can still be read out and reached with the keyboard. */
-  function showMeetText(amount: number) {
-    if (amount === meetShown) return;
-    meetShown = amount;
-    meetText.style.opacity = String(amount);
-    meetText.style.pointerEvents = amount > 0.5 ? "auto" : "none";
+  /** The text of each scene, and the hold in which it shows. Later scenes add a line here. */
+  const panels: { element: HTMLElement; hold: ShotName; shown: number }[] = [
+    { element: panel, hold: "house-hold", shown: 0 },
+    { element: meetText, hold: "meet-hold", shown: 0 },
+  ];
+  /** Hidden, a panel can still be read out and reached with the keyboard, but not tapped. */
+  function showPanel({ element, shown }: (typeof panels)[number]) {
+    element.style.opacity = String(shown);
+    element.style.pointerEvents = shown === 1 ? "auto" : "none";
   }
-  const onMeetFocus = () => m < 1 && meetShown < 1 && goTo(2);
+  /** One frame of every fade. Returns true while one is still on its way. */
+  function movePanels(seconds: number) {
+    let moving = false;
+    for (const one of panels) {
+      const before = one.shown;
+      one.shown = fadePanel(before, timeline.span(one.hold), target(), y, seconds);
+      if (one.shown !== before) showPanel(one);
+      if (one.shown !== before && one.shown % 1 !== 0) moving = true;
+    }
+    return moving;
+  }
+  const onMeetFocus = () => panels[1].shown < 1 && goTo(2);
   meetText.addEventListener("focusin", onMeetFocus);
 
   let groundSet = -1;
@@ -189,7 +202,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   function movePage() {
     setGround();
-    page.toggleAttribute("data-walk-inside", m > 0);
+    // Only the panel that is due holds still over the picture; an unseen one costs time to draw.
+    const due = m > 0 ? "meet" : at > 0.5 ? "house" : "";
+    if (due) page.dataset.walkPanel = due;
+    else delete page.dataset.walkPanel;
     // The phone bar takes over once the main button has faded.
     page.toggleAttribute("data-main-faded", phone && y > 60);
     const { buttonsFade, lettersSwap } = timing;
@@ -201,8 +217,6 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
       fade(element, 1 - (early ? smooth(y, 6, 60) : smooth(at, buttonsFade.from, buttonsFade.to)));
     }
     fade(letterButtons, 1 - smooth(at, lettersSwap.from, lettersSwap.to));
-    fade(panel, 1 - smooth(m, 0, 0.05));
-    showMeetText(smooth(m, meetModule.meetTiming.text.from, meetModule.meetTiming.text.to));
   }
 
   let meetAsked = false;
@@ -232,7 +246,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     movePage();
     buildMeet();
     loadPortrait();
-    scene.draw(at, m, angle, getChosenDirection() ?? defaultDirection);
+    scene.draw(at, m, [timeline.part("house-hold", y), timeline.part("meet-hold", y)], angle, getChosenDirection() ?? defaultDirection);
   }
 
   const speed = createSpeedCheck((framesPerSecond) => {
@@ -261,8 +275,11 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     running = true;
 
     const end = target();
-    const next = y + (end - y) * (1 - Math.exp(-Math.min(seconds, 0.05) * easeRate));
-    moveTo(Math.abs(end - next) < 0.4 ? end : next);
+    const eased = y + (end - y) * (1 - Math.exp(-Math.min(seconds, 0.05) * easeRate));
+    let next = Math.abs(end - eased) < 0.4 ? end : eased;
+    for (const { shown, hold } of panels) next = waitForPanel(shown, timeline.span(hold), next);
+    moveTo(next);
+    const fading = movePanels(seconds);
     if (turn) {
       const t = clamp01((now - turn.began) / (turnSeconds * 1000));
       angle = turn.from + (turn.to - turn.from) * smooth(t, 0, 1);
@@ -275,7 +292,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     }
     draw();
     listeners.forEach((listener) => listener(seconds));
-    if (y !== end || turn) wake();
+    if (y !== end || turn || fading) wake();
     else running = false;
   }
 
@@ -296,8 +313,16 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   let width = window.innerWidth;
   let tall = window.innerHeight;
+  /** 1 and 2 are the middle of the holds that end shots 2 and 3. */
+  function placeOf(to: number) {
+    if (to <= 0) return 0;
+    const middle = Number.isInteger(to);
+    const name = to < 1 ? "house" : to === 1 ? "house-hold" : to < 2 ? "meet" : "meet-hold";
+    const { start, end } = timeline.span(name);
+    return start + (end - start) * (middle ? 0.5 : to % 1);
+  }
   function goTo(to: number) {
-    window.scrollTo({ top: to === 0 ? 0 : lead + Math.min(to, 1) * scrollLength + Math.max(to - 1, 0) * meetLength, behavior: "instant" });
+    window.scrollTo({ top: placeOf(to), behavior: "instant" });
   }
 
   function onResize() {
@@ -305,19 +330,22 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     if (window.innerWidth === width && Math.abs(window.innerHeight - tall) < 120) return;
     width = window.innerWidth;
     tall = window.innerHeight;
-    const beyond = window.scrollY - lead - scrollLength - meetLength;
-    const wasAt = at + m;
+    const beyond = window.scrollY - timeline.end;
+    const { name, along } = timeline.find(y);
+    const started = y > lead;
     measure();
-    if (beyond > 0) window.scrollTo({ top: lead + scrollLength + meetLength + beyond, behavior: "instant" });
-    else if (wasAt > 0) goTo(wasAt);
+    const { start, end } = timeline.span(name);
+    if (beyond > 0) window.scrollTo({ top: timeline.end + beyond, behavior: "instant" });
+    else if (started) window.scrollTo({ top: start + (end - start) * along, behavior: "instant" });
     moveTo(target());
     draw();
+    wake();
   }
 
   function clearStyles() {
     title.style.transform = "";
-    meetText.style.opacity = meetText.style.pointerEvents = "";
-    for (const element of [...texts, letterButtons, panel]) {
+    for (const { element } of panels) element.style.opacity = element.style.pointerEvents = "";
+    for (const element of [...texts, letterButtons]) {
       element.style.opacity = "";
       element.style.visibility = "";
     }
@@ -326,7 +354,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   function removeStage() {
     page.style.removeProperty("--walk-ground");
     page.removeAttribute("data-main-faded");
-    page.removeAttribute("data-walk-inside");
+    delete page.dataset.walkPanel;
     window.removeEventListener("scroll", backToTop);
     delete page.dataset.walk;
     section.style.height = "";
@@ -364,6 +392,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   // The stage takes its new layout first, so it can be measured in place.
   page.dataset.walk = "on";
+  panels.forEach(showPanel);
   measure();
   moveTo(target());
   draw();

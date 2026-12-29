@@ -166,23 +166,40 @@
     .hero-stage {
       position: sticky;
     }
-    .walk-panel {
+    .walk-places {
+      /* It holds still here while it can be read (walk/timeline.ts), clear of the phone bar. */
+      --foot: max(var(--spacing-button) + var(--spacing-8), var(--walk-bar, 0px) + var(--spacing-3));
+      --left: var(--gutter);
       position: absolute;
-      /* --walk-after is the length of the scenes that follow this text. */
-      bottom: calc(var(--spacing-button) + var(--spacing-8) + var(--walk-after, 0px));
-      left: var(--gutter);
-      right: var(--gutter);
       z-index: 1;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: end;
+      padding: 0 var(--gutter) var(--foot) var(--left);
+      pointer-events: none;
+      @variant md {
+        --foot: var(--spacing-12);
+      }
+      @variant lg {
+        --foot: calc((100svh - 73px) / 2);
+        --left: max(var(--gutter), (100vw - var(--container-content)) / 2);
+      }
+    }
+    /* The still page is back on the way: this text lies where its scene was. --walk-after is the rest. */
+    &[data-walk="still"] .walk-places {
+      bottom: var(--walk-after, 0px);
+    }
+    &[data-walk-panel="house"] .walk-panel {
+      position: sticky;
+      bottom: var(--foot);
+    }
+    .walk-panel {
       padding: var(--spacing-4);
       @variant md {
-        bottom: calc(var(--spacing-12) + var(--walk-after, 0px));
         padding: var(--spacing-6);
       }
       @variant lg {
-        --left: max(var(--gutter), (100vw - var(--container-content)) / 2);
-        right: auto;
-        left: var(--left);
-        bottom: calc((100svh - 73px) / 2 + var(--walk-after, 0px));
         translate: 0 50%;
         width: min(25rem, var(--walk-panel-room) - var(--left) - var(--spacing-4));
         container-type: inline-size;
@@ -244,7 +261,6 @@
       }
     }
   }
-  /* In the walk the text comes in over the 3D window, which shows the same photo. */
   /* The graphics were lost on the way: the flat window comes back, over the drawing behind it. */
   [data-walk="still"] .meet {
     position: absolute;
@@ -256,6 +272,7 @@
     align-content: center;
     min-height: 100svh;
   }
+  /* In the walk the text comes in over the 3D window, which shows the same photo. */
   [data-walk="on"] .meet {
     /* It holds still above the phone bar and fades in there, so the bar never cuts it off. */
     --foot: calc(var(--walk-bar, 0px) + var(--spacing-4));
@@ -278,7 +295,7 @@
     .meet-inner {
       display: block;
       /* Before shot 3 it waits at the end, so the hero has no unseen layer to draw. */
-      [data-walk-inside] & {
+      [data-walk-panel="meet"] & {
         position: sticky;
         bottom: var(--foot);
       }

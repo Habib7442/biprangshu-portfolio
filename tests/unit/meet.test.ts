@@ -12,14 +12,15 @@ import {
   shutterFold,
 } from "@/walk/meet-path";
 import { pots } from "@/walk/outside";
+import { shotList } from "@/walk/shots";
 
 /** The hero ends on one side of the door or the other; the rest of the way is shared. */
 const starts = [
-  { name: "desktop, left of the door", yaw: 145, pitch: 36, distance: 54, plan: meetPlans.desktop },
-  { name: "desktop, right of the door", yaw: 215, pitch: 36, distance: 54, plan: meetPlans.desktop },
-  { name: "phone, left of the door", yaw: 145, pitch: 43, distance: 156, plan: meetPlans.phone },
-  { name: "phone, right of the door", yaw: 215, pitch: 43, distance: 156, plan: meetPlans.phone },
-];
+  { name: "desktop, left of the door", yaw: 145, pitch: 36, distance: 54, device: "desktop" },
+  { name: "desktop, right of the door", yaw: 215, pitch: 36, distance: 54, device: "desktop" },
+  { name: "phone, left of the door", yaw: 145, pitch: 43, distance: 156, device: "phone" },
+  { name: "phone, right of the door", yaw: 215, pitch: 43, distance: 156, device: "phone" },
+] as const;
 
 const away = (r: Rect, x: number, z: number) =>
   Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.z - z, 0, z - r.z - r.d));
@@ -32,7 +33,9 @@ function fromDoor(m: number, x: number, z: number) {
   return away({ x: 0, z: 0, w: frontDoorLeaf.w, d: frontDoorLeaf.d }, local.x, local.z);
 }
 
-describe.each(starts)("the way in ($name)", ({ plan, ...hero }) => {
+describe.each(starts)("the way in ($name)", ({ device, ...hero }) => {
+  const plan = meetPlans[device];
+  const screens = shotList.find((shot) => shot.name === "meet")![device];
   const path = meetPath({ ...hero, tan: 0.114 }, 0.43, plan.doorTan);
 
   it("starts exactly where the hero ends", () => {
@@ -66,7 +69,7 @@ describe.each(starts)("the way in ($name)", ({ plan, ...hero }) => {
     for (let m = step; m <= 1; m += step) {
       const now = path(m);
       // Degrees per screen of scroll.
-      expect(Math.abs(now.yaw - before.yaw) / step / plan.length).toBeLessThan(260);
+      expect(Math.abs(now.yaw - before.yaw) / step / screens).toBeLessThan(260);
       const next = Math.hypot(now.x - before.x, now.z - before.z);
       if (m > 0.2) expect(Math.abs(next - speed)).toBeLessThan(0.012);
       speed = next;

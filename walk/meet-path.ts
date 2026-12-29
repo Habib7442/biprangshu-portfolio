@@ -36,8 +36,6 @@ export function shutterFold(open: number, widest: number): Fold {
 }
 
 export type MeetPlan = {
-  /** Screens of scroll. */
-  length: number;
   /** The most the window with its open shutters may take of the width in the last view. */
   across: number;
   /** How wide that is, in metres at the wall. */
@@ -51,8 +49,8 @@ export type MeetPlan = {
 };
 
 export const meetPlans: Record<"desktop" | "phone", MeetPlan> = {
-  desktop: { length: 1.6, across: 0.48, group: 3.1, shutters: 166, middle: 0.27, doorTan: 0.4 },
-  phone: { length: 1.3, across: 0.96, group: 2.95, shutters: 115, middle: 0.5, doorTan: 0.6 },
+  desktop: { across: 0.48, group: 3.1, shutters: 166, middle: 0.27, doorTan: 0.4 },
+  phone: { across: 0.96, group: 2.95, shutters: 115, middle: 0.5, doorTan: 0.6 },
 };
 
 export const meetTiming = {
@@ -63,7 +61,6 @@ export const meetTiming = {
   roomLight: { from: 0.12, to: 0.2 },
   leftShutter: { from: 0.58, to: 0.72 },
   rightShutter: { from: 0.67, to: 0.81 },
-  text: { from: 0.62, to: 0.74 },
 };
 
 /** The walk from the front step to the window. Yaw 180 looks in at the door, 270 at the window. */

@@ -55,8 +55,10 @@ export function Hero() {
             />
           </div>
         </div>
-        <div className="walk-panel">
-          <p>{t("home.places")}</p>
+        <div className="walk-places">
+          <div className="walk-panel">
+            <p>{t("home.places")}</p>
+          </div>
         </div>
         <Meet />
       </section>

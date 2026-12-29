@@ -20,7 +20,14 @@ Three things make it his and not a template:
 ## 2. How it behaves
 
 - Normal page scrolling. The page never takes over the scroll, snaps or jumps.
-- A stage fixed behind the text shows the 3D. Text panels are normal HTML that scroll over it.
+- A stage fixed behind the text shows the 3D. Text panels are normal HTML over it.
+- **Every text panel follows one rule** (`walk/timeline.ts`):
+  - When a scene reaches its final view, a **hold** begins: the camera only drifts very slightly and the panel stands still to be read. The next scene starts after the hold.
+  - The panel fades in and out by time, in 250ms, never by scroll. It is never left half see-through, and it works the same when scrolling back up. If the visitor scrolls on, the camera waits at the edge of the hold until the panel has gone.
+  - A panel with a button holds a little longer. The button can be tapped only while its panel is fully visible.
+  - On phones a hold is longer than a normal swipe travels (about 1.1 screens), so one normal swipe never skips a panel. A strong swipe can. The scroll is never locked or snapped.
+  - With Reduce Motion the still page shows the text without a fade.
+  - The last panel of the walk has no scene after it, so it stays and leaves with its picture.
 - Scroll position sets where the camera wants to be. The camera eases towards it, so it feels smooth even when a mouse wheel moves in steps. It settles within about half a second of the scroll stopping.
 - On a phone too short to show the whole compass, the page first scrolls normally until the compass and its answer are in view. Only then does the stage hold still and the walk begin, so every direction can be tapped.
 - Scrolling back up plays everything in reverse.
@@ -30,7 +37,17 @@ Three things make it his and not a template:
 
 ## 3. Shots
 
-Length is how far the visitor scrolls, in screen heights. Total: about 7 on desktop, 5.5 on phones, plus one for the evening scene.
+Length is how far the visitor scrolls, in screen heights. The numbers are in `shotList` in `walk/shots.ts`, in order, and can be changed there:
+
+| Part | Desktop | Phone |
+|---|---|---|
+| Shots 1 and 2: the house | 2.4 | 2 |
+| Hold: "Homes, shops, factories and plots..." | 0.7 | 1.15 |
+| Shot 3: Meet Biprangshu | 1.6 | 1.3 |
+| Hold: "Meet Biprangshu", with a button | 0.85 | 1.2 |
+| **Built so far** | **5.55** | **5.65** |
+
+Later shots add their own length and a hold for each text panel. Their lengths below do not include the holds.
 
 Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The percentages below are parts of that scroll.
 
@@ -49,22 +66,22 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **55 to 80%:** furniture rises, small pieces last. Two steps, two pots and a planter stand outside the door. The morning sun comes in low from the east-north-east with long soft shadows.
 - **80 to 100%:** the camera glides to a low three-quarter view and slows down.
 - **Camera:** it swings round so the front door is in view for all 8 directions. Of the two sides of the door it takes the one where the sun comes in from the side, so some walls are lit and the shadows show. The ring swings with the picture and the sun stays in the east. On desktop the house ends in the right 60 to 65% of the screen, seen from 36 degrees through a long lens. On phones the whole house fits with a small margin.
-- **Text:** one sentence on what he does, which scrolls in at the end. On desktop it is 44px heading text straight on the blue ground on the left, half way up, and never touches the house. On phones it is a white panel just above the bottom bar. On the still page the same sentence is a white band under the hero.
+- **Text:** one sentence on what he does, which fades in when the house has reached its last view and holds there. On desktop it is 44px heading text straight on the blue ground on the left, half way up, and never touches the house. On phones it is a white panel just above the bottom bar. On the still page the same sentence is a white band under the hero.
 - **This is the moment people remember.** Give it the most tuning time.
 
 ### Shot 3: Meet Biprangshu (desktop 1.6, phone 1.3)
 - **0 to 25%:** the hero text leaves first. The camera drops in one curve to eye level (1.55 m) in front of the marigold door. The door, which stood open in shot 2, swings shut on the way.
 - **20 to 36%:** the door swings open. Morning light falls through it onto the red floor.
 - **35 to 60%:** the camera walks in and turns slowly to the left, towards the living room side window. Its shutters are closed, with thin lines of light between the slats.
-- **58 to 81%:** the shutters fold open into the room, left first, then right. As they open, sunlight falls across the wall in soft slanted bands and a bright patch lands on the red floor. The text fades in at 62 to 74%.
-- **80 to 100%:** the camera settles straight in front of the window. His portrait stands behind the sill on plain `wall` blue, with an open shutter flat against the wall on each side. Only the window, the wall and the floor are in this view.
+- **58 to 81%:** the shutters fold open into the room, left first, then right. As they open, sunlight falls across the wall in soft slanted bands and a bright patch lands on the red floor.
+- **80 to 100%:** the camera settles straight in front of the window. Then the text fades in. His portrait stands behind the sill on plain `wall` blue, with an open shutter flat against the wall on each side. Only the window, the wall and the floor are in this view.
 - **Path:** the path belongs to the house, so it is the same for all 8 directions (`walk/meet-path.ts`). A unit test keeps it clear of walls, door, pots and furniture, and limits how fast it turns.
 - **The window** is 2.0 by 1.9 m here, taller than in the drawing. It changes behind the shut door, where nobody can see it, so shots 1 and 2 and the 2D plan keep the drawn size.
 - **Frame and sill:** a white frame on all four sides and a deep white sill, which hides the straight lower edge of the photo.
 - **Shutters:** two leaves on each side that fold together (`shutterFold`). Open, they lie almost flat against the wall on desktop and more angled on phones, and never cover him. A unit test keeps them clear of the wall, the furniture, each other and the camera.
 - **Furniture:** behind the shut door, with the window, the sofa, armchair, low table, rug and plant move to the left of the room (`moves` in `walk/meet-path.ts`), so they are seen on the way in but not in the last view. The hero and the 2D plan keep their places.
 - **Light:** outside, the sun stays in the east. Inside, the light belongs to the scene and not to the real sun (`walk/room-light.ts`), so the room is the same bright morning for all 8 directions. A wall in the sun is about `#f7f8fa`, in the shade a cool blue-grey of about `#aebfd6`, never beige.
-- **Sides:** he looks to the right, so on desktop the window is on the left and the text on the right. On phones the window sits above the text and takes its size from the space there, so a longer text never covers him. The text holds still, 16px above the phone bar, and fades in there. Reaching its button with the keyboard moves the page to the end of the shot.
+- **Sides:** he looks to the right, so on desktop the window is on the left and the text on the right. On phones the window sits above the text and takes its size from the space there, so a longer text never covers him. The text holds still, 16px above the phone bar. Reaching its button with the keyboard moves the page to the end of the shot.
 - **Text:** "Meet Biprangshu", one line, room for 3 to 4 lines of his own story (`story` in `lib/settings.ts`, hidden while empty), and a link to his page.
 - **Portrait:** one real photo, read from `portrait` in `lib/settings.ts`. The original is in `assets/portrait/`, outside `public/`. After replacing it, run `npm run portrait`: it crops, cleans only the cut-out edge, and writes web versions of at most 120 KB, never larger than the original. Never flip, stretch, recolour or retouch him. No light or tint of the scene touches the photo; the soft shade of the window frame falls on the blue behind him only. The same photo is in the HTML with proper alt text.
 - **No photo:** the shutters open to plain blue and the page shows the text only. Never use a stand-in person.

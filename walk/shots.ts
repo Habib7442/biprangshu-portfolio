@@ -3,8 +3,23 @@
  * "at" is the scroll position from 0 to 1.
  */
 
-/** How far the visitor scrolls, in screen heights. */
-export const walkLength = { desktop: 2.4, phone: 2 };
+/**
+ * The shot list, in order. The numbers are how far the visitor scrolls, in screen heights.
+ * In a "hold" the camera has arrived and almost rests, and the text of that scene stands still
+ * to be read. A panel with a button holds longer than one without.
+ * On phones a normal swipe travels about 1.1 screens. A shorter hold could be swiped past.
+ */
+export const shotList = [
+  { name: "house", desktop: 2.4, phone: 2 },
+  { name: "house-hold", desktop: 0.7, phone: 1.15 },
+  { name: "meet", desktop: 1.6, phone: 1.3 },
+  { name: "meet-hold", desktop: 0.85, phone: 1.2 },
+] as const;
+export type ShotPart = (typeof shotList)[number];
+export type ShotName = ShotPart["name"];
+
+/** How little the camera drifts during a hold: degrees round the house, share closer, metres. */
+export const drift = { swing: 1.5, closer: 0.012, forward: 0.05 };
 
 /** Seconds of easing: the camera has settled about half a second after scrolling stops. */
 export const easeRate = 8.5;

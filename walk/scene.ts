@@ -44,7 +44,7 @@ import {
 } from "./parts";
 import { bandWidths, createShading } from "./shade";
 import { bush, roundedBox } from "./shapes";
-import { lens, sun as sunPath, timing, type CameraPlan } from "./shots";
+import { drift, lens, sun as sunPath, timing, type CameraPlan } from "./shots";
 import { createStoredSun, softShading } from "./stored";
 
 export type Layout = {
@@ -526,7 +526,8 @@ export async function createScene(
     return free.x + free.width * plan.place.x - halfAcross * scale;
   }
 
-  function moveCamera(at: number, doorAngle: number, view: Layout) {
+  /** "drifted" is how far the hold after shot 2 has come. Shot 3 goes on from where it ends. */
+  function moveCamera(at: number, doorAngle: number, view: Layout, drifted = 0) {
     const { flat, free, camera: plan } = view;
     const frame = curves.frame(at);
     const endScale = Math.min(free.width / plan.fit.across, free.height / plan.fit.down);
@@ -535,8 +536,11 @@ export async function createScene(
     const y = mix(flat.y, free.y + free.height * plan.place.y, frame);
 
     const height = curves.height(at);
-    const swing = curves.swing(at) * cameraSwing(doorAngle, plan.besideDoor, sunPath.high.bearing);
-    const distance = view.height / 2 / Math.tan(radians(lens / 2)) / scale;
+    const settled = curves.swing(at) * cameraSwing(doorAngle, plan.besideDoor, sunPath.high.bearing);
+    // Drifting goes towards the front door, the way shot 3 will go.
+    const side = Math.sign(Math.sin(radians(settled - 180 + doorAngle)));
+    const swing = settled - side * drift.swing * drifted;
+    const distance = (view.height / 2 / Math.tan(radians(lens / 2)) / scale) * (1 - drift.closer * drifted);
     const [h, s] = [radians(height), radians(swing)];
     camera.position.set(
       Math.cos(h) * Math.sin(s) * distance,
@@ -560,8 +564,8 @@ export async function createScene(
   }
 
   /** Shot 3 goes on from where the hero's camera ends. */
-  function moveInside(m: number, doorAngle: number, view: Layout) {
-    moveCamera(1, doorAngle, view);
+  function moveInside(m: number, doorAngle: number, view: Layout, drifted: number) {
+    moveCamera(1, doorAngle, view, 1);
     const { free, camera: plan } = view;
     const { x, y, z, yaw, pitch, tan, place: at } = meet!.view(
       m,
@@ -572,6 +576,7 @@ export async function createScene(
         tan: Math.tan(radians(lens / 2)),
       },
       plan.place,
+      drifted,
     );
     const turn = radians(doorAngle);
     camera.position.set(
@@ -800,8 +805,8 @@ export async function createScene(
     showPortrait(image: HTMLImageElement) {
       if (meet) renderer.initTexture(meet.showPortrait(image));
     },
-    /** Draws one frame. "at" is the scroll position, "m" the place in shot 3, "doorAngle" the turn of the house. */
-    draw(at: number, m: number, doorAngle: number, chosen: Direction) {
+    /** Draws one frame. "at" is the scroll position, "m" the place in shot 3, "drifts" how far the holds after shots 2 and 3 have come, "doorAngle" the turn of the house. */
+    draw(at: number, m: number, drifts: [number, number], doorAngle: number, chosen: Direction) {
       if (!layout) return;
       house.rotation.y = -radians(doorAngle);
       house.updateMatrixWorld();
@@ -812,8 +817,8 @@ export async function createScene(
       }
       placeBands(doorAngle);
       if (!meet) m = 0;
-      if (m > 0) moveInside(m, doorAngle, layout);
-      else moveCamera(at, doorAngle, layout);
+      if (m > 0) moveInside(m, doorAngle, layout, smooth(drifts[1], 0, 1));
+      else moveCamera(at, doorAngle, layout, smooth(drifts[0], 0, 1));
       const stage = meet?.stage(m) ?? 0;
       // In shot 3 the house stands as it does at the end of shot 2, so its caps and tiles stay put.
       if (`${at}` !== partsKey) {
