@@ -514,8 +514,9 @@ export async function createScene(
       const face = { x: outward.x * cos - along.x * sin, z: outward.z * cos - along.z * sin };
       // A mirrored box would show its inside, so turn it back when needed.
       const flip = dir.x * face.z - dir.z * face.x > 0 ? 1 : -1;
-      // Closed panels sit a little inside the wall, so its edge throws a shadow on them.
-      const inset = -0.16 * closed;
+      // Open panels rest on the outside of the wall; sunk into it, the wall would cut through
+      // their slats and flicker. Closed ones sit a little inside, so its edge shades them.
+      const inset = mix(0.13, -0.16, closed);
       const shown = up > 0.02 ? 1 : 0;
       const edge = 0.075;
       const width = shutter.width - 0.012;
