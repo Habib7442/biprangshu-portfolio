@@ -9,7 +9,7 @@ export function showTuning({ scene, level, position, goTo, onDraw }: WalkView) {
   const slider = document.createElement("input");
   slider.type = "range";
   slider.min = "0";
-  slider.max = "1";
+  slider.max = "2";
   slider.step = "0.001";
   slider.ariaLabel = "Scroll position";
   const numbers = document.createElement("div");
@@ -25,7 +25,7 @@ export function showTuning({ scene, level, position, goTo, onDraw }: WalkView) {
     const { calls, triangles } = scene.renderer.info.render;
     if (document.activeElement !== slider) slider.value = String(at);
     numbers.textContent = [
-      `scroll ${(at * 100).toFixed(1)}%   shot ${at < 0.1 ? 1 : 2}   ${level()}`,
+      `scroll ${(at * 100).toFixed(1)}%   shot ${at < 0.1 ? 1 : at <= 1 ? 2 : 3}   ${level()}`,
       `camera height ${height.toFixed(1)}°  swing ${swing.toFixed(1)}°`,
       `distance ${distance.toFixed(1)} m  scale ${scale.toFixed(1)} px/m`,
       `${(1 / average).toFixed(0)} frames/s  ${calls} calls  ${triangles} triangles`,

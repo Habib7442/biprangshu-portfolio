@@ -20,15 +20,14 @@ export function settle(t: number) {
 type Channel = "height" | "swing" | "frame";
 
 /**
- * A smooth curve through the camera's key positions that never overshoots
- * them (Fritsch-Carlson), so the camera doesn't pause or swing back at a key.
+ * A smooth curve through points that never overshoots them (Fritsch-Carlson), so the
+ * camera doesn't pause or swing back at a key. "first" and "last" are the slopes at its ends.
  */
-export function cameraCurve(keys: CameraKey[], channel: Channel) {
-  const x = keys.map((key) => key.at);
-  const y = keys.map((key) => key[channel]);
+export function curve(x: number[], y: number[], first = 0, last = 0) {
   const slope = x.slice(1).map((end, i) => (y[i + 1] - y[i]) / (end - x[i]));
   const tangent = x.map((_, i) => {
-    if (i === 0 || i === x.length - 1) return 0;
+    if (i === 0) return first;
+    if (i === x.length - 1) return last;
     const [a, b] = [slope[i - 1], slope[i]];
     return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
   });
@@ -48,6 +47,14 @@ export function cameraCurve(keys: CameraKey[], channel: Channel) {
       (t3 - t2) * width * tangent[i + 1]
     );
   };
+}
+
+/** One number of the camera's key positions as a curve. */
+export function cameraCurve(keys: CameraKey[], channel: Channel) {
+  return curve(
+    keys.map((key) => key.at),
+    keys.map((key) => key[channel]),
+  );
 }
 
 const around = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;

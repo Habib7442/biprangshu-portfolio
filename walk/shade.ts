@@ -20,7 +20,7 @@ import { storedReach } from "./stored";
 /** Half the width of each band of shade, in metres. */
 export const bandWidths = ["1.7", "2.2", "2.0"];
 
-export function createShading(soft: Texture, sunless: Texture) {
+export function createShading(soft: Texture, sunless: Texture, roomLight: string) {
   const uniforms = {
     /** From the world to the unturned house, where the stored shading lives. */
     toHouse: { value: new Matrix4() },
@@ -42,6 +42,8 @@ export function createShading(soft: Texture, sunless: Texture) {
     /** Text on the ground: its middle and half its size in canvas points. No shadow falls there. */
     clear: { value: new Vector4() },
     clearAmount: { value: 0 },
+    /** The light indoors in shot 3 (room-light.ts). */
+    room: { value: new Vector4() },
     /** Where the ground's shade starts to fade under the header, and over what distance. */
     topEdge: { value: new Vector2(1e6, 1) },
   };
@@ -83,6 +85,7 @@ export function createShading(soft: Texture, sunless: Texture) {
   `;
   const fragmentStart = /* glsl */ `
     ${storedStart}
+    ${roomLight}
     uniform float sunRise;
     uniform float tileLines;
     float softShading() {
@@ -158,6 +161,7 @@ export function createShading(soft: Texture, sunless: Texture) {
           // Sunlight on white walls is a little cooler, or they look beige. Shaded walls stay as they are.
           `outgoingLight += reflectedLight.directDiffuse * vec3( 0.07, 0.16, 0.27 )
             * smoothstep( 0.6, 0.68, min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) );
+          outgoingLight = mix( outgoingLight, diffuseColor.rgb * roomLight( vHouse, normalize( vHouseNormal ) ) + 0.6 * totalEmissiveRadiance, inRoom( vHouse ) );
           outgoingLight *= mix( softTint, vec3( 1.0 ), softShading() );
 #include <opaque_fragment>`,
         );

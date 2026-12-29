@@ -169,20 +169,21 @@
     }
     .walk-panel {
       position: absolute;
-      bottom: calc(var(--spacing-button) + var(--spacing-8));
+      /* --walk-after is the length of the scenes that follow this text. */
+      bottom: calc(var(--spacing-button) + var(--spacing-8) + var(--walk-after, 0px));
       left: var(--gutter);
       right: var(--gutter);
       z-index: 1;
       padding: var(--spacing-4);
       @variant md {
-        bottom: var(--spacing-12);
+        bottom: calc(var(--spacing-12) + var(--walk-after, 0px));
         padding: var(--spacing-6);
       }
       @variant lg {
         --left: max(var(--gutter), (100vw - var(--container-content)) / 2);
         right: auto;
         left: var(--left);
-        bottom: calc((100svh - 73px) / 2);
+        bottom: calc((100svh - 73px) / 2 + var(--walk-after, 0px));
         translate: 0 50%;
         width: min(25rem, var(--walk-panel-room) - var(--left) - var(--spacing-4));
         container-type: inline-size;
@@ -193,6 +194,107 @@
           font-size: min(var(--text-display-phone), 12.2cqw);
           line-height: var(--leading-title);
         }
+      }
+    }
+  }
+  /* Meet Biprangshu: the window on the left and the text on the right, or one above the other. */
+  .meet {
+    background: var(--color-paper);
+    padding: var(--spacing-12) max(var(--gutter), (100% - var(--container-content)) / 2);
+  }
+  .meet-inner {
+    display: grid;
+    gap: var(--spacing-8);
+    align-items: center;
+    @variant lg {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--spacing-16);
+    }
+  }
+  .shuttered-window {
+    display: flex;
+    justify-content: center;
+    border: 6px solid var(--color-neel);
+    background: var(--color-wall);
+  }
+  .window-shutter {
+    flex: 0 0 13%;
+    border: 6px solid var(--color-shutter);
+    background: repeating-linear-gradient(var(--color-shutter) 0 12px, var(--color-shutter-deep) 12px 16px);
+  }
+  .window-opening {
+    flex: 1;
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    overflow: hidden;
+    padding-top: var(--spacing-6);
+    img {
+      width: 100%;
+      height: auto;
+    }
+    /* Not fetched before it is needed (near-portrait.ts), but its place stays free. */
+    @media (scripting: enabled) {
+      :root:not([data-portrait-near]) & img {
+        display: none;
+      }
+      :root:not([data-portrait-near]) &::after {
+        content: "";
+        width: 100%;
+        aspect-ratio: var(--portrait-shape);
+      }
+    }
+  }
+  /* In the walk the text comes in over the 3D window, which shows the same photo. */
+  /* The graphics were lost on the way: the flat window comes back, over the drawing behind it. */
+  [data-walk="still"] .meet {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    align-content: center;
+    min-height: calc(100svh - 73px);
+  }
+  [data-walk="on"] .meet {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--spacing-button) + var(--spacing-6));
+    padding: 0 var(--gutter);
+    background: none;
+    @variant md {
+      bottom: var(--spacing-12);
+    }
+    @variant lg {
+      bottom: calc((100svh - 73px) / 2);
+      translate: 0 50%;
+      padding: 0 max(var(--gutter), (100% - var(--container-content)) / 2);
+    }
+    .meet-inner {
+      display: block;
+    }
+    /* Still there for screen readers. */
+    .shuttered-window {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      border: 0;
+    }
+    .meet-text {
+      background: var(--color-paper);
+      padding: var(--spacing-4);
+      @variant md {
+        padding: var(--spacing-6);
+      }
+      @variant lg {
+        margin-left: auto;
+        width: min(27rem, 38vw);
+        padding: var(--spacing-8);
       }
     }
   }

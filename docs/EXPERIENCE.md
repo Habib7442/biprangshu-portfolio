@@ -54,9 +54,19 @@ Shots 1 and 2 share one held stage: 2.4 screens on desktop, 2 on phones. The per
 - **This is the moment people remember.** Give it the most tuning time.
 
 ### Shot 3: Meet Biprangshu (desktop 1.6, phone 1.3)
-- **See:** the camera comes down to eye level at the marigold front door. The door opens. We move in over the red floor and turn to the window in the side wall. The green shutters open one after the other and his portrait is there.
-- **Text:** "Meet Biprangshu", 3 to 4 lines, link to his page.
-- **Portrait:** one real photo on a flat panel in the window frame. The same photo is in the HTML with proper alt text. No photo yet: the shutters open to blue sky and the text panel shows no picture. Never use a stand-in person.
+- **0 to 25%:** the hero text leaves first. The camera drops in one curve to eye level (1.55 m) in front of the marigold door. The door, which stood open in shot 2, swings shut on the way.
+- **20 to 36%:** the door swings open. Morning light falls through it onto the red floor.
+- **35 to 60%:** the camera walks in and turns slowly to the left, towards the living room side window. Its shutters are closed, with thin lines of light between the slats.
+- **58 to 81%:** the shutters open outwards, left first, then right, and the room gets brighter.
+- **80 to 100%:** the camera settles straight in front of the window. His portrait stands behind it on plain `wall` blue, framed by the shutters.
+- **Path:** the path belongs to the house, so it is the same for all 8 directions (`walk/meet-path.ts`). A unit test keeps it clear of walls, door, pots and furniture, and limits how fast it turns.
+- **The window** is 2.0 by 1.9 m here, taller than in the drawing. It changes behind the shut door, where nobody can see it, so shots 1 and 2 and the 2D plan keep the drawn size.
+- **Light:** outside, the sun stays in the east. Inside, the light always comes from the door and the window (`walk/room-light.ts`), so the room is equally bright for all 8 directions.
+- **Sides:** he looks to the right, so on desktop the window is on the left and the text on the right. On phones the window sits above the text and takes its size from the space there, so a longer text never covers him.
+- **Text:** "Meet Biprangshu", one line, room for 3 to 4 lines of his own story (`story` in `lib/settings.ts`, hidden while empty), and a link to his page.
+- **Portrait:** one real photo, read from `portrait` in `lib/settings.ts`. The original is in `assets/portrait/`, outside `public/`. After replacing it, run `npm run portrait`: it crops, cleans only the cut-out edge, and writes web versions of at most 120 KB, never larger than the original. Never flip, stretch, recolour or retouch him. No light or tint of the scene touches the photo; it only gets a very soft shade from the window frame. The same photo is in the HTML with proper alt text.
+- **No photo:** the shutters open to plain blue and the page shows the text only. Never use a stand-in person.
+- **Still version:** the flat shuttered window beside the same text, on the same sides.
 
 ### Shot 4: What do you need checked? (desktop 2.0, phone 1.5)
 - **See:** the camera lifts out through the open top of the house and glides along a small lane. It slows at each stop:
@@ -97,7 +107,7 @@ Units are metres. Centre is 0,0. X runs left to right and Z runs top to bottom o
 | Windows | front -4.3 to -2.7; back -3.0 to -1.2 and 3.3 to 4.3 | sides: left -3.0 to -1.3 and 1.6 to 3.0; right -2.4 to -0.4 |
 
 - Walls 2.7 high and 0.35 thick outside, 0.25 inside. Doors 2.1 high. Window sills at 0.9, tops at 2.1.
-- The portrait window for shot 3 is the right-hand side window (right -2.4 to -0.4).
+- The portrait window for shot 3 is the right-hand side window (right -2.4 to -0.4). In that shot its sill is at 0.45 and its top at 2.35.
 - No roof on the house, like an architect's model. In shot 6 a flat roof slab lowers into place so the windows can glow.
 - Furniture is simple blocks: bed, sofa, table, stove counter, dining table and chairs. The lane adds the shop, factory, plot, six trees and a low boundary wall.
 
@@ -141,7 +151,7 @@ Everything sits in one group that turns with the chosen direction, including the
 | Sharpness of the first, flat frame | 1.5 to 1.75 | 1.25 |
 | Sharpness after a slow-down | desktop 1.25, phones 1.5 | same |
 | Shadow map | one, 1024px | none |
-| 3D code, compressed | 150 KB | same |
+| 3D code, compressed | 165 KB in two files, both after the page has loaded | same |
 | Pictures for the walk | portrait only, 80 KB | same |
 
 Measured on Dec 26, 2026 with version 0.188 of three.js: the parts needed come to about 115 KB compressed. React Three Fiber, GSAP and a smooth-scroll library would have brought the total to about 257 KB, so they are left out. Scroll reading, easing and the shot list need only a small amount of our own code.
@@ -150,6 +160,10 @@ Loading order:
 1. HTML, fonts and the 2D plan. The page is complete and usable.
 2. After the page has loaded and the browser is idle, or at the first scroll or compass tap, fetch the 3D file.
 3. Build the scene out of sight, draw one frame, then swap it in for the 2D plan at the same position. Build it in short steps with a pause between them, so a slow phone can still answer a tap.
+4. When the visitor starts to scroll, build the room for shot 3, also in short steps. Until then it costs nothing.
+5. Fetch the portrait only when the walk is close to shot 3, or, in the still version, when the window is close to the screen. Until it arrives the window shows plain blue.
+
+If the hero no longer fills the screen when the 3D is ready, for example after reloading further down, the still version stays, so the page never moves under the visitor.
 
 After an update nobody keeps the old scene: the 3D file has a new name with each build, browsers must ask before reusing the home page, and a page brought back from an old tab or with the back button checks the build and reloads once if it is old (`components/home/new-build.ts`).
 
@@ -177,7 +191,7 @@ Rules that keep it smooth:
 
 ## 10. Done when
 
-Tick a line only when it is true for every shot. Tests so far cover shots 1 and 2 on a computer.
+Tick a line only when it is true for every shot. Tests so far cover shots 1 to 3 on a computer.
 
 - [ ] The change from 2D drawing to 3D can't be seen.
 - [ ] All 8 directions work in every shot: the door is lit differently, nothing goes through a wall, and the portrait is well lit in each.

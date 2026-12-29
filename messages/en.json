@@ -57,6 +57,12 @@
     "places": "Homes, shops, factories and plots. Checked on site or from your floor plan.",
     "skip": "Skip the walk"
   },
+  "meet": {
+    "title": "Meet Biprangshu",
+    "line": "Vastu consultant based in Silchar. Site visits in the <nb>North-East</nb>, online across India.",
+    "about": "About Biprangshu",
+    "portraitAlt": "Biprangshu Bhattacharjee, vastu consultant"
+  },
   "notFound": {
     "metaTitle": "Page not found | Biprangshu Bhattacharjee",
     "title": "This room isn't in the plan.",

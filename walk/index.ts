@@ -10,7 +10,7 @@ export type WalkView = {
   scene: WalkScene;
   level: () => Level;
   position: () => number;
-  /** Scrolls the page to a place in the walk. */
+  /** Scrolls the page to a place in the walk: 0 to 1 is shots 1 and 2, 1 to 2 is shot 3. */
   goTo: (at: number) => void;
   onDraw: (listener: (seconds: number) => void) => void;
 };
@@ -40,8 +40,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   const title = find(section, "data-walk-title");
   const skip = find(section, "data-walk-skip");
   const canvas = find(section, "data-walk-canvas") as HTMLCanvasElement;
-  const panel = section.querySelector(".walk-panel p")!;
+  const panel = section.querySelector<HTMLElement>(".walk-panel")!;
   const letterButtons = find(section, "data-walk-letters");
+  const meetText = find(section, "data-meet-text");
+  const portrait = section.querySelector<HTMLImageElement>("[data-portrait]");
   const texts = [...section.querySelectorAll<HTMLElement>("[data-walk-fade]")];
   const question = texts.find((element) => element.dataset.walkFade !== "early")!;
   const header = document.querySelector<HTMLElement>(".site-header")!;
@@ -50,8 +52,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   const letters = [...letterButtons.querySelectorAll("button")].map((b) => b.textContent!.trim());
   let level = firstLevel();
+  // A file of its own, so neither is large. If either can't load, the still page stays.
+  const meetModule = await import("./meet");
   await pause();
-  const scene = await createScene(canvas, level, letters, getComputedStyle(document.body).fontFamily);
+  const scene = await createScene(canvas, level, letters, getComputedStyle(document.body).fontFamily, meetModule);
 
   // Let the line drawing finish, and any turn the visitor has just started.
   await Promise.allSettled(drawing.getAnimations({ subtree: true }).map((a) => a.finished));
@@ -64,6 +68,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   }
 
   let scrollLength = 1;
+  /** The same for shot 3. */
+  let meetLength = 1;
   /** How far a small phone scrolls to see the whole compass, before the walk begins. */
   let lead = 0;
   let sharpness: "first" | "best" | "low" = "first";
@@ -73,6 +79,8 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   let y = 0;
   /** The same as a place in the walk, 0 to 1. */
   let at = 0;
+  /** The place in shot 3, 0 to 1. */
+  let m = 0;
   let angle = directionAngle(getChosenDirection() ?? defaultDirection);
   let turn: { from: number; to: number; began: number } | null = null;
   let frame = 0;
@@ -81,16 +89,19 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   let running = false;
   const listeners: ((seconds: number) => void)[] = [];
 
-  const target = () => Math.min(Math.max(window.scrollY, 0), lead + scrollLength);
+  const target = () => Math.min(Math.max(window.scrollY, 0), lead + scrollLength + meetLength);
   function moveTo(next: number) {
     y = next;
     at = clamp01((y - lead) / scrollLength);
+    m = clamp01((y - lead - scrollLength) / meetLength);
   }
 
   function measure() {
     phone = window.innerWidth < 1024;
     const tall = screenHeight("lvh");
     scrollLength = (phone ? walkLength.phone : walkLength.desktop) * tall;
+    meetLength = meetModule.meetPlans[phone ? "phone" : "desktop"].length * tall;
+    page.style.setProperty("--walk-after", `${meetLength}px`);
 
     const headerHeight = header.offsetHeight;
     const { offsetWidth: width, offsetHeight: height } = stage;
@@ -101,7 +112,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     lead = headerHeight - holdAt;
     // Held higher up, the stage can end above the foot of the screen. The house may not.
     const below = Math.max(0, tall - holdAt - height);
-    section.style.height = `${scrollLength + height + below}px`;
+    section.style.height = `${scrollLength + meetLength + height + below}px`;
     stage.style.top = `${holdAt}px`;
     canvas.style.height = `${height + below}px`;
 
@@ -126,14 +137,21 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
         height: clear - headerHeight,
       },
       camera: cameras[phone ? "phone" : "desktop"],
+      // Where that text ends up when the foot of the section meets the foot of the picture.
+      above:
+        meetText.getBoundingClientRect().top -
+        section.getBoundingClientRect().bottom +
+        height +
+        below -
+        lead,
     };
     scene.resize(layout);
     // On desktop the closing text stands in the open ground beside the house, never on it.
     page.style.setProperty("--walk-panel-room", `${Math.round(scene.houseLeft())}px`);
     // The text stands on the bare ground there, so shadows keep clear of it. This is its place at
     // the end of the walk, when the foot of the section meets the foot of the picture.
-    const text = panel.getBoundingClientRect();
-    const up = section.getBoundingClientRect().bottom - layout.height;
+    const text = panel.firstElementChild!.getBoundingClientRect();
+    const up = section.getBoundingClientRect().bottom - layout.height - meetLength;
     scene.keepClear(phone ? null : new DOMRect(text.x, text.y - up, text.width, text.height));
     // Its place without our own shift, which would otherwise be measured too.
     title.style.transform = "";
@@ -173,12 +191,38 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     fade(letterButtons, 1 - smooth(at, lettersSwap.from, lettersSwap.to));
     // On phones it would cover a letter, so it takes over when the letters go.
     const skipIn = phone ? smooth(at, lettersSwap.from, lettersSwap.to) : smooth(y, 8, 50);
+    fade(panel, 1 - smooth(m, 0, 0.05));
     fade(skip, skipIn * (1 - smooth(at, 0.72, 0.8)));
+  }
+
+  let meetAsked = false;
+  let meetReady = false;
+  async function buildMeet() {
+    if (meetAsked || y === 0) return;
+    meetAsked = true;
+    await scene.buildMeet();
+    meetReady = true;
+    if (!stopped) draw();
+  }
+
+  let portraitAsked = false;
+  /** His photo loads once the visitor is close to it, and only once for the page and the 3D. */
+  async function loadPortrait() {
+    if (portraitAsked || !meetReady || !portrait || at < 0.9) return;
+    portraitAsked = true;
+    page.dataset.portraitNear = "";
+    portrait.loading = "eager";
+    await portrait.decode().catch(() => {});
+    if (stopped || !portrait.naturalWidth) return;
+    scene.showPortrait(portrait);
+    draw();
   }
 
   function draw() {
     movePage();
-    scene.draw(at, angle, getChosenDirection() ?? defaultDirection);
+    buildMeet();
+    loadPortrait();
+    scene.draw(at, m, angle, getChosenDirection() ?? defaultDirection);
   }
 
   const speed = createSpeedCheck((framesPerSecond) => {
@@ -243,7 +287,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   let width = window.innerWidth;
   let tall = window.innerHeight;
   function goTo(to: number) {
-    window.scrollTo({ top: to === 0 ? 0 : lead + to * scrollLength, behavior: "instant" });
+    window.scrollTo({ top: to === 0 ? 0 : lead + Math.min(to, 1) * scrollLength + Math.max(to - 1, 0) * meetLength, behavior: "instant" });
   }
 
   function onResize() {
@@ -251,10 +295,10 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
     if (window.innerWidth === width && Math.abs(window.innerHeight - tall) < 120) return;
     width = window.innerWidth;
     tall = window.innerHeight;
-    const beyond = window.scrollY - lead - scrollLength;
-    const wasAt = at;
+    const beyond = window.scrollY - lead - scrollLength - meetLength;
+    const wasAt = at + m;
     measure();
-    if (beyond > 0) window.scrollTo({ top: lead + scrollLength + beyond, behavior: "instant" });
+    if (beyond > 0) window.scrollTo({ top: lead + scrollLength + meetLength + beyond, behavior: "instant" });
     else if (wasAt > 0) goTo(wasAt);
     moveTo(target());
     draw();
@@ -262,7 +306,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
 
   function clearStyles() {
     title.style.transform = "";
-    for (const element of [...texts, letterButtons, skip]) {
+    for (const element of [...texts, letterButtons, skip, panel]) {
       element.style.opacity = "";
       element.style.visibility = "";
     }
@@ -316,7 +360,7 @@ export async function startWalk({ section, watchSpeed, onReady }: Options) {
   onReady?.({
     scene,
     level: () => level,
-    position: () => at,
+    position: () => at + m,
     goTo,
     onDraw: (listener) => listeners.push(listener),
   });

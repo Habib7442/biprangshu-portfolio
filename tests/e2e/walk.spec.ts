@@ -23,6 +23,23 @@ test("Reduce Motion gives the still page and never fetches the 3D file", async (
   expect(loaded.some((code) => code.includes("WebGLRenderer"))).toBe(false);
 });
 
+test("the still page shows his portrait in the flat window", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let asked = 0;
+  page.on("request", (request) => request.url().includes("portrait") && asked++);
+  await page.goto("/");
+  await page.waitForTimeout(1500);
+  expect(asked, "the photo waits until it is needed").toBe(0);
+
+  await page.getByRole("heading", { name: "Meet Biprangshu" }).scrollIntoViewIfNeeded();
+  const portrait = page.getByRole("img", { name: "Biprangshu Bhattacharjee, vastu consultant" });
+  await portrait.scrollIntoViewIfNeeded();
+  await expect(portrait).toBeInViewport();
+  await expect.poll(() => portrait.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: "Meet Biprangshu" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "About Biprangshu" })).toHaveAttribute("href", "/about");
+});
+
 test("a blocked 3D file leaves the still page working", async ({ page }) => {
   let blocked = 0;
   await page.route("**/*.js", async (route) => {

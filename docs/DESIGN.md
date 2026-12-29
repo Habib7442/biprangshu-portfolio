@@ -83,7 +83,7 @@ Widths: phone under 640px, tablet 640 to 1023px, desktop 1024px and up. Design a
 | **Service rooms** | Five services as rooms of one plan with 6px walls and door gaps. The plot sits outside with a dashed green boundary. The whole room is the link. Used on `/vastu-consultation`, and on home for the still level |
 | **Rate card** | Rows, not cards: name, what's included, price, button. Prices as ₹5,000 or ₹1,25,000 |
 | **Steps** | A dimension line with numbered points. Only for real sequences |
-| **Shuttered window** | Green shutters framing his portrait. Used once per page at most |
+| **Shuttered window** | Green shutters framing his portrait on `wall` blue, inside a 6px neel border. Shows nothing without a real photo. Used once per page at most |
 | **City list** | Large names in rows, visit type on the right |
 | **Questions** | Rows that open, plus and minus sign |
 | **Slot picker** | Days in a row, times below. Chosen is marigold. Full days are struck through, not hidden. "Times shown in India time (IST)" |

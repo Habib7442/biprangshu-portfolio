@@ -26,6 +26,8 @@ export type Part = Rect & {
   y1: number;
   start: number;
   each: number;
+  /** Pieces that shot 3 replaces with its own. */
+  group?: "front-door" | "portrait-window";
   /** Left out on the light level. */
   small?: boolean;
 };
@@ -41,6 +43,7 @@ export type Shutter = {
   width: number;
   wallStart: number;
   start: number;
+  group?: Part["group"];
 };
 
 const farthest = 10.2;
@@ -66,7 +69,8 @@ function buildWalls() {
       if (opening.kind !== "window") continue;
       const rect = wallRect(wall, opening.from, opening.to);
       const start = from + middle(rect) * spread;
-      const common = { ...rect, shape: "box", colour: "white", start, each } as const;
+      const group = wall.id === "right" ? ("portrait-window" as const) : undefined;
+      const common = { ...rect, shape: "box", colour: "white", start, each, group } as const;
       parts.push(
         { ...common, y0: 0, y1: heights.sill },
         { ...common, y0: heights.windowTop, y1: heights.wall },
@@ -95,6 +99,7 @@ function buildWalls() {
           width,
           wallStart: start,
           start: timing.shutters.from + middle(rect) * timing.shutters.spread,
+          group,
         });
       }
     }
@@ -300,7 +305,7 @@ function buildDoors(): Part[] {
     start: from + middle(rect) * spread,
     each,
   });
-  const front = leaf(frontDoorLeaf, "marigold");
+  const front = { ...leaf(frontDoorLeaf, "marigold"), group: "front-door" as const };
   return [
     front,
     // Four raised panels and a knob on each side of the leaf.

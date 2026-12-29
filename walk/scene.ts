@@ -40,6 +40,7 @@ import {
   fromDoor,
   parts as allParts,
   shutters,
+  type Part,
   type PartShape,
 } from "./parts";
 import { bandWidths, createShading } from "./shade";
@@ -56,6 +57,8 @@ export type Layout = {
   /** The part of the stage not covered by the header or the phone bar. */
   free: { x: number; y: number; width: number; height: number };
   camera: CameraPlan;
+  /** The free height above the text of shot 3. */
+  above: number;
 };
 
 /** Where the bands of shade lie when no text stands in their way, in metres from the house. */
@@ -179,11 +182,16 @@ const blueFloors = rooms
  */
 export const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
 
+/** The camera of shot 3, seen from the unturned house. */
+type MeetModule = typeof import("./meet");
+type Meet = import("./meet").Meet;
+
 export async function createScene(
   canvas: HTMLCanvasElement,
   firstLevel: Level,
   letters: string[],
   fontFamily: string,
+  meetModule: MeetModule,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -213,7 +221,7 @@ export async function createScene(
   const soft = keep(softShading());
   const storedSun = createStoredSun();
   keep(storedSun.texture);
-  const shading = createShading(soft, storedSun.texture);
+  const shading = createShading(soft, storedSun.texture, meetModule.roomLight);
   const paint = (...options: Parameters<typeof shading.lambert>) => keep(shading.lambert(...options));
 
   // The flat drawing: the same shapes as the SVG, in the same order.
@@ -285,12 +293,12 @@ export async function createScene(
   await pause();
   await pause();
   const solid = paint();
-  const instances = (geometry: BufferGeometry, count: number, material: Material = solid) => {
+  const instances = (geometry: BufferGeometry, count: number, material: Material = solid, parent: Group = house) => {
     const mesh = keep(new InstancedMesh(keep(geometry), material, count));
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    house.add(mesh);
+    parent.add(mesh);
     return mesh;
   };
 
@@ -357,6 +365,9 @@ export async function createScene(
     shutterMesh.setColorAt(i, palette[i % panelPieces === 0 ? "gap" : "shutter"]);
   }
 
+  /** Shot 3. It is built once the visitor starts to scroll, so loading the page stays light. */
+  let meet: Meet | null = null;
+
   const sky = new HemisphereLight(0xffffff, 0xffffff, Math.PI);
   const sunLight = new DirectionalLight(0xffffff, Math.PI);
   sunLight.castShadow = true;
@@ -374,6 +385,8 @@ export async function createScene(
   let layout: Layout | null = null;
   let curves = { height: (at: number) => at, swing: (at: number) => at, frame: (at: number) => at };
   let shadowKey = "";
+  let partsKey = "";
+  let hidden: Partial<Record<NonNullable<Part["group"]>, boolean>> = {};
   let storedFor = NaN;
   const report: CameraReport = { height: 90, swing: 0, distance: 0, scale: 0 };
 
@@ -398,17 +411,35 @@ export async function createScene(
       material.needsUpdate = true;
     }
     groundMaterial.needsUpdate = true;
-    shadowKey = "";
+    shadowKey = partsKey = "";
   }
   applyLevel();
 
   // Prepares the graphics programs one by one, so the first frame has nothing left to wait for.
-  const drawn = [...house.children, ...scene.children].filter((child) => child instanceof Mesh);
-  for (const mesh of drawn) {
+  const ready = new Set<Mesh>();
+  async function prepare() {
+    const waiting: Mesh[] = [];
+    scene.traverse((child) => child instanceof Mesh && !ready.has(child) && waiting.push(child));
+    for (const mesh of waiting) {
+      await pause();
+      ready.add(mesh);
+      await renderer.compileAsync(mesh, camera, scene);
+    }
     await pause();
-    await renderer.compileAsync(mesh, camera, scene);
   }
-  await pause();
+  await prepare();
+
+  let gone = false;
+  /** Builds shot 3 in short steps. Until it is done the walk waits at the end of shot 2. */
+  async function buildMeet() {
+    await pause();
+    if (gone) return;
+    const built = meetModule.buildMeet({ house, palette, shading, solid, keep, instances, place });
+    built.draw(0);
+    if (layout) built.resize({ ...layout, phone: layout.width < 1024 });
+    await prepare();
+    if (!gone) meet = built;
+  }
 
   function resize(next: Layout) {
     layout = next;
@@ -424,6 +455,7 @@ export async function createScene(
     // Shade on the ground fades out before it would be cut off by the plain header.
     const ratio = renderer.getPixelRatio();
     shading.uniforms.topEdge.value.set((next.height - next.free.y) * ratio, 110 * ratio);
+    meet?.resize({ ...next, phone: next.width < 1024 });
     keepClear(text);
   }
 
@@ -495,6 +527,7 @@ export async function createScene(
       Math.cos(h) * Math.cos(s) * distance,
     );
     camera.rotation.set(-h, s, 0);
+    camera.fov = lens;
     camera.near = Math.max(1, distance - 26);
     camera.far = distance + 45;
     // Moves the middle of the picture to where the compass is on the page.
@@ -509,12 +542,47 @@ export async function createScene(
     Object.assign(report, { height, swing, distance, scale });
   }
 
+  /** Shot 3 goes on from where the hero's camera ends. */
+  function moveInside(m: number, doorAngle: number, view: Layout) {
+    moveCamera(1, doorAngle, view);
+    const { free, camera: plan } = view;
+    const { x, y, z, yaw, pitch, tan, place: at } = meet!.view(
+      m,
+      {
+        yaw: (((report.swing + doorAngle) % 360) + 360) % 360,
+        pitch: report.height,
+        distance: report.distance,
+        tan: Math.tan(radians(lens / 2)),
+      },
+      plan.place,
+    );
+    const turn = radians(doorAngle);
+    camera.position.set(
+      x * Math.cos(turn) - z * Math.sin(turn),
+      y,
+      x * Math.sin(turn) + z * Math.cos(turn),
+    );
+    camera.rotation.set(-radians(pitch), radians(yaw - doorAngle), 0);
+    camera.fov = (Math.atan(tan) * 360) / Math.PI;
+    const away = Math.hypot(x, y, z);
+    camera.near = Math.max(0.1, away - 26);
+    camera.far = away + 60;
+    camera.setViewOffset(
+      view.width,
+      view.height,
+      view.width / 2 - free.x - free.width * at.x,
+      view.height / 2 - free.y - free.height * at.y,
+      view.width,
+      view.height,
+    );
+  }
+
   function moveParts(at: number) {
     const rise = (start: number, each: number) => settle((at - start) / each);
 
     for (const { list, mesh } of solids) {
       list.forEach((part, i) => {
-        const up = level === "light" && part.small ? 0 : rise(part.start, part.each);
+        const up = (level === "light" && part.small) || (part.group && hidden[part.group]) ? 0 : rise(part.start, part.each);
         const on = up > 0.0005 ? 1 : 0;
         place(
           mesh,
@@ -564,7 +632,7 @@ export async function createScene(
     const m = shutterMesh.instanceMatrix.array;
     const tall = heights.windowTop - heights.sill;
     shutters.forEach((shutter, index) => {
-      const up = rise(shutter.wallStart, timing.walls.each);
+      const up = shutter.group && hidden[shutter.group] ? 0 : rise(shutter.wallStart, timing.walls.each);
       const closed = smooth(at, shutter.start, shutter.start + timing.shutters.each);
       const angle = Math.PI * 0.97 * (1 - closed);
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -627,7 +695,7 @@ export async function createScene(
     shutterMesh.instanceMatrix.needsUpdate = true;
   }
 
-  function moveLight(at: number) {
+  function moveLight(at: number, m: number) {
     const amount = 0.35 * smooth(at, 0.18, 0.4) + 0.65 * smooth(at, timing.sun.from, timing.sun.to);
     const climb = smooth(at, 0.35, 0.92);
     const height = radians(mix(sunPath.low.height, sunPath.high.height, climb));
@@ -651,8 +719,9 @@ export async function createScene(
     const { uniforms } = shading;
     uniforms.sunRise.value = Math.sin(height);
     uniforms.acrossSun.value.set(Math.cos(bearing), Math.sin(bearing));
-    uniforms.clearAmount.value = text ? 0.9 * smooth(at, 0.6, 0.85) : 0;
-    uniforms.bands.value = 0.55 * smooth(at, timing.sun.from, timing.sun.to);
+    uniforms.clearAmount.value = text ? 0.9 * smooth(at, 0.6, 0.85) * (1 - smooth(m, 0, 0.12)) : 0;
+    // At eye level the bands on the far ground would only be streaks.
+    uniforms.bands.value = 0.55 * smooth(at, timing.sun.from, timing.sun.to) * (1 - smooth(m, 0.02, 0.18));
     uniforms.softAmount.value.set(
       smooth(at, softWalls.from, softWalls.to),
       smooth(at, softFurniture.from, softFurniture.to),
@@ -696,8 +765,12 @@ export async function createScene(
       sharpness = next;
       if (layout) resize(layout);
     },
-    /** Draws one frame. "at" is the scroll position, "doorAngle" the turn of the house. */
-    draw(at: number, doorAngle: number, chosen: Direction) {
+    buildMeet,
+    showPortrait(image: HTMLImageElement) {
+      if (meet) renderer.initTexture(meet.showPortrait(image));
+    },
+    /** Draws one frame. "at" is the scroll position, "m" the place in shot 3, "doorAngle" the turn of the house. */
+    draw(at: number, m: number, doorAngle: number, chosen: Direction) {
       if (!layout) return;
       house.rotation.y = -radians(doorAngle);
       house.updateMatrixWorld();
@@ -707,13 +780,21 @@ export async function createScene(
         storedSun.update(sunPath.high.bearing - storedFor, sunPath.high.height);
       }
       placeBands(doorAngle);
-      moveCamera(at, doorAngle, layout);
-      moveParts(at);
-      moveLight(at);
+      if (!meet) m = 0;
+      if (m > 0) moveInside(m, doorAngle, layout);
+      else moveCamera(at, doorAngle, layout);
+      hidden = meet?.hidden(m) ?? {};
+      const partsNow = `${at} ${Object.values(hidden)}`;
+      if (partsNow !== partsKey) {
+        partsKey = partsNow;
+        moveParts(at);
+      }
+      meet?.draw(m);
+      moveLight(at, m);
       moveLetters(at, chosen);
 
       // Nothing that casts a shadow moves after the sun has settled.
-      const key = `${Math.min(at, 0.93)} ${doorAngle}`;
+      const key = `${Math.min(at, 0.93)} ${doorAngle} ${meet?.shadowKey(m)}`;
       if (level === "full" && key !== shadowKey) {
         shadowKey = key;
         renderer.shadowMap.needsUpdate = true;
@@ -721,6 +802,7 @@ export async function createScene(
       renderer.render(scene, camera);
     },
     dispose() {
+      gone = true;
       trash.forEach((thing) => thing.dispose());
     },
   };

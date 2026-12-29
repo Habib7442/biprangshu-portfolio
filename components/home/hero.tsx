@@ -5,6 +5,7 @@ import { waLink } from "@/lib/contact";
 import { settings } from "@/lib/settings";
 import { BookButton } from "./book-button";
 import { HomeCompass } from "./home-compass";
+import { Meet } from "./meet";
 import { WalkLoader } from "./walk-loader";
 
 /**
@@ -64,9 +65,10 @@ export function Hero() {
         <div className="walk-panel">
           <p>{t("home.places")}</p>
         </div>
+        <Meet />
       </section>
       <div id="after-walk" tabIndex={-1} className="outline-none" />
-      {settings.cinematicHome && <WalkLoader />}
+      <WalkLoader walk={settings.cinematicHome} />
     </>
   );
 }

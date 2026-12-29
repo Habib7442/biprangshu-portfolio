@@ -11,6 +11,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
+    "portrait": "node scripts/portrait.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
