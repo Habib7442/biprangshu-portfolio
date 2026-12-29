@@ -1,0 +1,167 @@
+# The walk: cinematic home page
+
+How the 3D home page looks, moves, loads and falls back. Page content is in `PRD.md` 9.1; colours and type in `DESIGN.md`.
+
+The camera positions and timings here are starting values, not tested ones. Tune them by eye in the browser. The limits in section 7 are fixed.
+
+## 1. The idea
+
+**One house, one walk, and it is the visitor's own direction.**
+
+The page opens on a floor plan drawn on blue, seen from above. The visitor taps the way their main door faces and the plan turns. As they scroll, that same drawing stands up: walls rise, shutters appear, morning light comes in from the east. They go in through the front door, meet Biprangshu at a window, look down a lane at the kinds of places he checks, and see the house fold back into a finished report.
+
+Three things make it his and not a template:
+1. It starts from what he actually works with: a plan, a compass and a door.
+2. The light follows the visitor's answer. A door facing east opens into morning sun. A door facing west has the sun behind the house. The site only shows this; it never says one is better.
+3. The house looks like it belongs here: red floors, green slatted shutters, blue-washed walls.
+
+**Feel:** an architect's paper model filmed slowly in good light. Matte, clean, exact. Not a game, not glossy, not mystical.
+
+## 2. How it behaves
+
+- Normal page scrolling. The page never takes over the scroll, snaps or jumps.
+- A stage fixed behind the text shows the 3D. Text panels are normal HTML that scroll over it.
+- Scroll position sets where the camera wants to be. The camera eases towards it, so it feels smooth even when a mouse wheel moves in steps. It settles within about half a second of the scroll stopping.
+- Scrolling back up plays everything in reverse.
+- Nothing moves by itself. When the visitor stops, the scene stops, and the phone's battery rests.
+- "Skip the walk" sits in the corner from the first scroll and goes to the rate card. It is also the first link for keyboard and screen reader users.
+- Header, Book button and the phone bar stay available throughout.
+- No sound.
+
+## 3. Shots
+
+Length is how far the visitor scrolls, in screen heights. Total: about 7 on desktop, 5.5 on phones, plus one for the evening scene.
+
+### Shot 1: The drawing (1.0)
+- **See:** the plan from straight above, inside the compass ring, on `wall` blue. It matches the 2D drawing exactly, so nobody sees the change from one to the other.
+- **Do:** tap a direction. The house turns in 700ms.
+- **Text:** H1, one line, Book, WhatsApp, "Which way does your main door face?"
+- **Camera:** directly above, long lens so it looks flat.
+
+### Shot 2: The plan stands up (desktop 1.4, phone 1.1)
+- **See:** the camera tips from above to a three-quarter view. Walls rise from the lines, the living room and bedroom first, then the rest, each slightly after the last. Shutters swing into place, furniture rises last. The first shadows fall. The compass ring stays flat on the ground around the house.
+- **Text:** one sentence on what he does.
+- **This is the moment people remember.** Give it the most tuning time.
+
+### Shot 3: Meet Biprangshu (desktop 1.6, phone 1.3)
+- **See:** the camera comes down to eye level at the marigold front door. The door opens. We move in over the red floor and turn to the window in the side wall. The green shutters open one after the other and his portrait is there.
+- **Text:** "Meet Biprangshu", 3 to 4 lines, link to his page.
+- **Portrait:** one real photo on a flat panel in the window frame. The same photo is in the HTML with proper alt text. No photo yet: the shutters open to blue sky and the text panel shows no picture. Never use a stand-in person.
+
+### Shot 4: What do you need checked? (desktop 2.0, phone 1.5)
+- **See:** the camera lifts out through the open top of the house and glides along a small lane. It slows at each stop:
+  1. **Home:** the house we just left.
+  2. **Shop:** one room open to the lane, counter, shelves, a striped awning in shutter green.
+  3. **Factory:** a long shed with a sawtooth roof, a row of machines, crates.
+  4. **Plot:** empty land with a dashed boundary, two trees and a measuring tape. The outline of a house draws itself on the ground.
+  5. **Online:** the camera returns to the house. It folds flat into its plan and slides onto a sheet of paper beside a phone.
+- **Text:** one short panel per stop: name, one line, link. On phones the panel sits in the bottom third.
+
+### Shot 5: The report (1.0)
+- **See:** the sheet from above. Plain pencil circles and lines draw themselves on the plan. No readable advice, because that would be inventing his.
+- **Text:** "How a consultation goes", 4 steps.
+- **Out:** the sheet grows until its white fills the screen and becomes the white background of the rate card. The stage then stops drawing and frees its memory if the device is short of it.
+
+### Shot 6: Evening (1.0, at the end of the page)
+- **See:** the same house from three-quarter view at dusk. Ground and sky in `neel` tones, windows and doorway lit marigold, the visitor's chosen direction still set.
+- **Text:** "Ready to have your space checked?" Book, WhatsApp, office address.
+- **Camera:** one slow move closer as the visitor scrolls.
+
+## 4. The model
+
+Built from measurements in code, not from a downloaded 3D file. One file, `lib/house/plan.ts`, holds the measurements. The 2D drawing and the 3D house both read it, which is why they line up and why there is almost nothing to download.
+
+Units are metres. Centre is 0,0. X runs left to right and Z runs top to bottom on the drawing, with the front door on the top edge.
+
+| Part | X | Z |
+|---|---|---|
+| Whole house | -5.25 to 5.25 | -4.25 to 4.25 |
+| Living room (red floor) | -1.75 to 5.25 | -4.25 to 1.5 |
+| Bedroom | -5.25 to -1.75 | -4.25 to 0.5 |
+| Bathroom (blue tiles) | 2.25 to 5.25 | 1.5 to 4.25 |
+| Kitchen and dining | the rest | the rest |
+| Front door | centre 0, 1.7 wide | -4.25 |
+| Bedroom door | -1.75 | -1.4 to 0 |
+| Living to dining opening | -1.1 to 0.5 | 1.5 |
+| Bathroom door | 2.25 | 2.1 to 3.3 |
+| Windows | front -4.3 to -2.7; back -3.0 to -1.2 and 3.3 to 4.3 | sides: left -3.0 to -1.3 and 1.6 to 3.0; right -2.4 to -0.4 |
+
+- Walls 2.7 high and 0.35 thick outside, 0.25 inside. Doors 2.1 high. Window sills at 0.9, tops at 2.1.
+- The portrait window for shot 3 is the right-hand side window (right -2.4 to -0.4).
+- No roof on the house, like an architect's model. In shot 6 a flat roof slab lowers into place so the windows can glow.
+- Furniture is simple blocks: bed, sofa, table, stove counter, dining table and chairs. The lane adds the shop, factory, plot, six trees and a low boundary wall.
+
+Everything sits in one group that turns with the chosen direction, including the lane and the camera path. The sun and the compass letters stay fixed to the world. That is what makes the light change with the visitor's answer.
+
+## 5. Light and surface
+
+- Flat colours from `DESIGN.md`. Matte. No photo textures except the portrait, no reflections, no glow, no blur, no film grain.
+- Three lights: soft light from the sky, one sun, and the marigold windows at dusk (coloured surfaces, not real lights).
+- The sun starts low in the east in shot 2, is high by shot 4 and is gone in shot 6.
+- Full level: one shadow map from the sun, redrawn only when the house, walls or sun move. Light level: soft dark shapes under objects instead.
+- The ground meets the page background in the same colour, so there is no visible edge.
+
+## 6. Three levels
+
+| Level | Who gets it | What they see |
+|---|---|---|
+| **Full** | Desktops and recent phones | Everything above |
+| **Light** | Weaker phones | Same shots, no shadow map, fewer trees and no small furniture, lower sharpness |
+| **Still** | Reduce Motion on, data saver on, no WebGL, very little memory, the 3D file fails to load, or `cinematic_home` off | The designed 2D page: the turning compass drawing, shuttered window, service rooms, steps and an evening picture. Normal page length |
+
+- The still level is built first. It is the page the server sends to everyone; the walk is added on top.
+- Start at a level from what the browser reports, then watch the real speed. Below 45 frames a second for two seconds: lower the sharpness, then drop to light. Still under 30: finish the shot and switch to still.
+- If the graphics context is lost, show the still level without an error message.
+- Changing level must not move the page under the visitor's finger. Reserve the walk's height only once the walk is ready and the visitor is still at the top. If they have already scrolled, keep the still page for that visit.
+
+## 7. Limits
+
+| | Full | Light |
+|---|---|---|
+| Speed | 60 frames a second | 40 or more |
+| Triangles | 60,000 | 25,000 |
+| Draw calls | 60 | 35 |
+| Sharpness (pixel ratio) | up to 1.75 | up to 1.25 |
+| Shadow map | one, 1024px | none |
+| 3D code, compressed | 150 KB | same |
+| Pictures for the walk | portrait only, 80 KB | same |
+
+Measured on Dec 26, 2026 with version 0.188 of three.js: the parts needed come to about 115 KB compressed. React Three Fiber, GSAP and a smooth-scroll library would have brought the total to about 257 KB, so they are left out. Scroll reading, easing and the shot list need only a small amount of our own code.
+
+Loading order:
+1. HTML, fonts and the 2D plan. The page is complete and usable.
+2. After the page has loaded and the browser is idle, or at the first scroll or compass tap, fetch the 3D file.
+3. Build the scene out of sight, draw one frame, then swap it in for the 2D plan at the same position.
+
+Rules that keep it smooth:
+- Draw only when something changed. Stop fully when the stage is off screen or the tab is hidden.
+- Build all shapes once at the start. Create nothing while scrolling.
+- Join shapes that share a colour, and repeat trees and chairs as copies of one shape.
+- Never make React re-render on scroll. The walk reads the scroll position itself.
+- Use the phone's largest screen height for the stage, so the address bar sliding away doesn't make it jump.
+- Release all graphics memory when leaving the page.
+
+## 8. How to structure it
+
+- **Shot list as data:** each shot has a start, an end, camera position, look-at point, lens, sun position and which parts are up. The code reads the list. Tuning means changing numbers, not code.
+- **Tuning view:** in development only, `/?tune=1` shows the current shot, camera numbers, frame rate, draw calls and triangles, with a slider to move through the walk.
+- **Phones have their own camera numbers.** A tall screen needs the camera further back and the subject in the upper two thirds.
+- **Text panels** sit on a plain `paper` block so they stay readable over any frame. Text never sits directly on the moving scene, except the H1 in shot 1, which has flat blue behind it.
+
+## 9. Access and search
+
+- The stage is hidden from screen readers. The HTML tells the whole story in order.
+- The compass is real buttons on top of the stage, not shapes inside it.
+- Tabbing to a link in a later panel scrolls there normally and the camera follows.
+- Headings, links and text are in the first HTML response.
+
+## 10. Done when
+
+- [ ] The change from 2D drawing to 3D can't be seen.
+- [ ] All 8 directions work in every shot: the door is lit differently, nothing goes through a wall, and the portrait is well lit in each.
+- [ ] Scrolling fast to the bottom and back shows no blank frames or jumps.
+- [ ] Meets the limits in section 7 on a budget Android (about ₹10,000 to ₹12,000), an iPhone 12 or similar, and an ordinary laptop.
+- [ ] Lighthouse mobile is 85 or more, and the 3D file is not in the first load.
+- [ ] Reduce Motion, data saver, blocked 3D file and lost graphics context all give the still page.
+- [ ] Turning the phone or resizing the window keeps the visitor at the same place in the story.
+- [ ] Someone who doesn't know the project can say what he does and find the Book button within 10 seconds.

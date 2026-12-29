@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  :root {
+    --gutter: max(5vw, 16px);
+    --focus: var(--color-neel);
+  }
+
+  /* Bengali and Hindi letters are taller, so they need their own fonts and more room. */
+  :lang(bn),
+  :lang(hi) {
+    --leading-display: 1.35;
+    --leading-title: 1.35;
+    --leading-subtitle: 1.35;
+    --leading-lead: 1.75;
+    --leading-body: 1.75;
+    --leading-small: 1.75;
+    font-family: var(--font-sans);
+  }
+  :lang(bn) {
+    --font-sans: var(--font-anek-bangla), var(--font-anek-latin), sans-serif;
+  }
+  :lang(hi) {
+    --font-heading: var(--font-tiro-hindi), var(--font-tiro-bangla), serif;
+    --font-sans: var(--font-anek-devanagari), var(--font-anek-latin), sans-serif;
+  }
+
+  body {
+    @apply type-body bg-paper font-sans text-neel;
+    /* Headings have one weight. Never let the browser fake a bold. */
+    font-synthesis: none;
+    overflow-wrap: break-word;
+  }
+
+  /* Set on dark sections so the focus ring stays visible. */
+  [data-dark] {
+    --focus: var(--color-marigold);
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

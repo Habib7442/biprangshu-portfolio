@@ -1,0 +1,73 @@
+{
+  "site": {
+    "name": "Biprangshu Bhattacharjee",
+    "tagline": "Vastu Consultant, Silchar"
+  },
+  "meta": {
+    "homeTitle": "Vastu Consultant in Silchar | Biprangshu Bhattacharjee"
+  },
+  "actions": {
+    "book": "Book",
+    "whatsapp": "WhatsApp",
+    "skip": "Skip to main content"
+  },
+  "nav": {
+    "main": "Main",
+    "menu": "Menu",
+    "quickActions": "Book or message",
+    "services": "Vastu Services",
+    "home": "Home and flat",
+    "officeShop": "Office and shop",
+    "factory": "Factory and warehouse",
+    "plot": "Plot and new construction",
+    "online": "Online floor plan review",
+    "allServices": "All services",
+    "packages": "Packages",
+    "areas": "Areas",
+    "silchar": "Silchar",
+    "about": "About",
+    "faq": "FAQ",
+    "contact": "Contact",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "refund": "Refunds and rescheduling",
+    "disclaimer": "Disclaimer"
+  },
+  "footer": {
+    "services": "Services",
+    "more": "More",
+    "policies": "Policies",
+    "contact": "Contact",
+    "phone": "Phone",
+    "email": "Email",
+    "address": "Office",
+    "hours": "Hours",
+    "youtube": "YouTube",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "googleBusiness": "Google Business Profile",
+    "copyright": "© {year} Biprangshu Bhattacharjee",
+    "credit": "Website by Locallify"
+  },
+  "home": {
+    "title": "Vastu Consultant in Silchar"
+  },
+  "notFound": {
+    "metaTitle": "Page not found | Biprangshu Bhattacharjee",
+    "title": "This room isn't in the plan.",
+    "text": "The page you're looking for doesn't exist or has moved.",
+    "home": "Go to the home page",
+    "book": "Book a consultation"
+  },
+  "whatsapp": {
+    "general": "Hello Biprangshu ji, I would like to know about a vastu consultation.",
+    "service": "Hello Biprangshu ji, I would like to book a {service} vastu consultation in {city}.",
+    "city": "Hello Biprangshu ji, I am in {city} and would like a vastu consultation.",
+    "visit": "Hello Biprangshu ji, I saw you are visiting {city} on {dates}. I would like to book a visit.",
+    "tip": "Hello Biprangshu ji, about today's vastu tip: \"{tip}\". I have a question about my home.",
+    "package": "Hello Biprangshu ji, I am interested in the {package} package.",
+    "booking": "Hello Biprangshu ji, my booking reference is {ref}. I am sending my floor plan here.",
+    "reschedule": "Hello Biprangshu ji, my booking reference is {ref}. I would like to change my slot.",
+    "review_request": "Thank you for your consultation. If it helped, a short Google review would mean a lot: {reviewLink}"
+  }
+}
