@@ -13,7 +13,7 @@ export const stops = ["home", "shop", "factory", "plot", "online"] as const;
 export type Stop = (typeof stops)[number];
 
 /** Where the middle of each plot is. The gaps are wide enough that each stop shows one building only. */
-export const places: Record<Stop, number> = { home: 0, shop: -28.5, factory: -55, plot: -81, online: 0 };
+export const places: Record<Stop, number> = { home: 0, shop: -28.5, factory: -55, plot: -84, online: 0 };
 
 /** Every building's front stands on this line, and the lane runs in front of it. */
 export const frontLine = -4.25;

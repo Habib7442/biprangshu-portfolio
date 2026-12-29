@@ -12,6 +12,12 @@ export const storedReach = 13;
 const softSize = 384;
 const sunSize = 192;
 
+/** Something that keeps the sun off, as high as the walls unless it says otherwise. */
+export type Blocker = Rect & { tall?: number };
+/** A tree on the lane. Its crown counts as one ball. */
+export type Tree = { x: number; z: number; size: number };
+export const treeSizes = { trunk: 1.9, crownFrom: 1.45, crown: 2.5 };
+
 type Darkness = { strength: number; reach: number };
 
 /** The stretches of a wall between its doors. Windows count as wall. */
@@ -84,29 +90,45 @@ export function softShading(items = furniture) {
 }
 
 /** Where the walls keep the sun off the ground, for phones without a shadow map. */
-export function createStoredSun(rects = stretches().flat(), tall = heights.wall) {
+export function createStoredSun(rects: Blocker[] = stretches().flat(), tall = heights.wall) {
   const { data, texture } = picture(sunSize);
   const cell = (storedReach * 2) / sunSize;
   const raw = new Float32Array(sunSize * sunSize);
   const swap = new Float32Array(sunSize * sunSize);
 
   /** "bearing" is the sun's direction as seen from the unturned house, in degrees. */
-  function update(bearing: number, height: number) {
+  function update(bearing: number, height: number, trees: readonly Tree[] = []) {
     const toSun = { x: Math.sin(radians(bearing)), z: -Math.cos(radians(bearing)) };
-    const long = tall / Math.tan(radians(height));
+    const flat = 1 / Math.tan(radians(height));
+    const trunks = trees.map(({ x, z, size }) => {
+      const w = 0.24 * size;
+      return { x: x - w / 2, z: z - w / 2, w, d: w, tall: treeSizes.trunk * size };
+    });
+    const solid = [...rects, ...trunks].map((r: Blocker) => ({ ...r, long: (r.tall ?? tall) * flat }));
+    const balls = trees.map(({ x, z, size }) => {
+      // Where the shadow of the crown's middle lands. A ball's shadow is longer than it is wide.
+      const away = (treeSizes.crownFrom + treeSizes.crown / 2) * size * flat;
+      return { x: x - toSun.x * away, z: z - toSun.z * away, r: treeSizes.crown * 0.46 * size };
+    });
+    const squash = Math.sin(radians(height));
     raw.fill(0);
     for (let j = 0; j < sunSize; j++) {
       const z = (j + 0.5) * cell - storedReach;
       for (let i = 0; i < sunSize; i++) {
         const x = (i + 0.5) * cell - storedReach;
-        for (const r of rects) {
+        for (const ball of balls) {
+          const [dx, dz] = [x - ball.x, z - ball.z];
+          const [along, across] = [dx * toSun.x + dz * toSun.z, dx * toSun.z - dz * toSun.x];
+          if (Math.hypot(along * squash, across) < ball.r) raw[j * sunSize + i] = 1;
+        }
+        for (const r of solid) {
           // Does the line from here towards the sun pass this wall below its top?
           const ax = (r.x - x) / toSun.x;
           const bx = (r.x + r.w - x) / toSun.x;
           const az = (r.z - z) / toSun.z;
           const bz = (r.z + r.d - z) / toSun.z;
           const enter = Math.max(Math.min(ax, bx), Math.min(az, bz), 0);
-          const leave = Math.min(Math.max(ax, bx), Math.max(az, bz), long);
+          const leave = Math.min(Math.max(ax, bx), Math.max(az, bz), r.long);
           if (enter < leave) {
             raw[j * sunSize + i] = 1;
             break;

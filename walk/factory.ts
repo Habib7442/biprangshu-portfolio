@@ -23,7 +23,7 @@ const crates = [
 
 export const factoryWalls = shellWalls(shed);
 /** Keeps the sun off for the stored shadow, except where it reaches in through the open front. */
-export const factoryRoof: Rect = { x: -shed.half, z: front + 2, w: shed.half * 2, d: shed.back - front - 2 };
+export const factoryRoof: Rect[] = [{ x: -shed.half, z: front + 2, w: shed.half * 2, d: shed.back - front - 2 }];
 export const factoryHeight = shed.tall + roof.ridge / 2;
 export const factoryItems: Rect[] = [
   ...machines.map((x) => ({ x: x - machine.half, z: machine.z - machine.deep, w: machine.half * 2, d: machine.deep * 2 })),

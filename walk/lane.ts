@@ -13,17 +13,17 @@ import {
   Plane,
   Vector3,
 } from "three";
-import type { Point, Shape } from "@/lib/house/drawing";
-import { solidRects, walls } from "@/lib/house/plan";
-import { builder } from "./build";
+import type { Shape } from "@/lib/house/drawing";
 import { flatGeometry, type Palette } from "./flat";
 import { doorTall, factory, factoryDoor, factoryHeight, factoryItems, factoryRoof, factoryWalls } from "./factory";
-import { frontLine, lane, places, type LaneState } from "./lane-path";
+import { lane, places, type LaneState } from "./lane-path";
 import { mix } from "./math";
 import type { Shading } from "./shade";
 import { groundBuilding } from "./grounded";
+import { boundary, outline, plotItems, tape } from "./plot";
 import { awning, awningAt, scallops, shop, shopHeight, shopItems, shopWalls } from "./shop";
 import { treeCrown } from "./shapes";
+import { treeSizes } from "./stored";
 import { buildTable } from "./table";
 
 type Tools = {
@@ -48,49 +48,12 @@ const rect = (id: string, x0: number, x1: number, z0: number, z1: number, fill: 
   layer: "base",
 });
 
-const plot = { x: 5.5, z0: frontLine, z1: 6.05 };
-
-function dashes(): Shape[] {
-  const shapes: Shape[] = [];
-  const [long, gap] = [0.55, 0.38];
-  const { x, z0, z1 } = plot;
-  const corners: Point[] = [[-x, z0], [x, z0], [x, z1], [-x, z1]];
-  corners.forEach(([ax, az], i) => {
-    const [bx, bz] = corners[(i + 1) % 4];
-    const whole = Math.hypot(bx - ax, bz - az);
-    const count = Math.round((whole + gap) / (long + gap));
-    const step = (whole + gap) / count;
-    const at = (d: number): Point => [ax + ((bx - ax) * d) / whole, az + ((bz - az) * d) / whole];
-    for (let k = 0; k < count; k++) {
-      shapes.push({ id: "dash", lines: [[at(k * step), at(k * step + step - gap)]], stroke: "paper", width: 0.13, layer: "base" });
-    }
-  });
-  return shapes;
-}
-
-/** Our own house as a drawn plan, in short pieces, so it can be drawn from one end to the other. */
-function outline(): Shape[] {
-  const scale = 0.76;
-  const middle = (plot.z0 + plot.z1) / 2;
-  return walls.flatMap((one) =>
-    solidRects(one).flatMap(({ x, z, w, d }) => {
-      const long = Math.max(w, d);
-      const pieces = Math.ceil(long / 0.25);
-      return Array.from({ length: pieces }, (_, i) => {
-        const [a, b] = [i / pieces, (i + 1) / pieces];
-        const [x0, x1] = w > d ? [x + w * a, x + w * b] : [x, x + w];
-        const [z0, z1] = w > d ? [z, z + d] : [z + d * a, z + d * b];
-        return rect("plan", x0 * scale, x1 * scale, z0 * scale + middle, z1 * scale + middle, "paper");
-      });
-    }),
-  );
-}
-
 const trees = [
   { stop: "shop", x: -5.4, z: 2.9, size: 1 },
   { stop: "factory", x: -7.6, z: 1.5, size: 0.95 },
-  { stop: "plot", x: 3.9, z: 4.9, size: 1 },
-  { stop: "plot", x: -4.4, z: 4.7, size: 1.12 },
+  // The smaller one stands further back, so that its shadow leaves most of the plan clear.
+  { stop: "plot", x: 4.1, z: 4.9, size: 1.1 },
+  { stop: "plot", x: -2.9, z: 6.4, size: 0.8 },
 ] as const;
 
 export function buildLane({ house, palette, shading, shade, keep, instances, place }: Tools) {
@@ -138,7 +101,7 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
 
   const factoryGroup = group("factory");
   const factoryGround = groundBuilding({
-    group: factoryGroup, walls: factoryWalls, items: factoryItems, roof: factoryRoof, height: factoryHeight, shading, shade, keep,
+    group: factoryGroup, walls: factoryWalls, items: factoryItems, others: factoryRoof, height: factoryHeight, shading, shade, keep,
   });
   add(factoryGroup, factory(palette), factoryGround.material);
   // The wall goes down into the ground, which draws nothing itself and so can't hide it.
@@ -147,13 +110,13 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
   const door = add(factoryGroup, factoryDoor(palette), sliding);
 
   const plotGroup = group("plot");
-  lay(plotGroup, dashes(), -10);
+  lay(plotGroup, boundary(), -10);
   const plan = lay(plotGroup, outline(), -9);
   const points = plan.geometry.getAttribute("position").count;
-  const tape = builder(palette);
-  tape.box(2.4, 3.2, 0, 0.7, -3.3, -2.6, "marigold");
-  tape.box(0.2, 2.4, 0.02, 0.05, -3.1, -2.85, "marigold");
-  add(plotGroup, tape.done());
+  add(plotGroup, tape(palette));
+  const plotGround = groundBuilding({
+    group: plotGroup, walls: [], items: plotItems, others: plotItems, height: 0, shading, shade, keep,
+  });
 
   const table = buildTable({ parent: house, palette, shading, shade, keep });
 
@@ -169,18 +132,19 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
     if (treesFor === side) return;
     treesFor = side;
     trees.forEach(({ stop, x, z, size }, i) => {
-      const at = places[stop] + x * side;
-      place(trunks, i, at, 0, z, size, 1.9 * size, size);
-      place(crowns, i, at, 1.45 * size, z, 2.5 * size, 2.5 * size, 2.5 * size);
+      const at = places[stop] + x * (stop === "plot" ? 1 : side);
+      const crown = treeSizes.crown * size;
+      place(trunks, i, at, 0, z, size, treeSizes.trunk * size, size);
+      place(crowns, i, at, treeSizes.crownFrom * size, z, crown, crown, crown);
     });
     trunks.instanceMatrix.needsUpdate = crowns.instanceMatrix.needsUpdate = true;
   }
 
   const seen = [
-    { group: shopGroup, x: places.shop },
-    { group: factoryGroup, x: places.factory },
-    { group: plotGroup, x: places.plot },
-  ];
+    { stop: "shop", group: shopGroup, ground: shopGround },
+    { stop: "factory", group: factoryGroup, ground: factoryGround },
+    { stop: "plot", group: plotGroup, ground: plotGround },
+  ] as const;
 
   return {
     /** "side" is the side of the front the camera stands on: 1 is plus x. */
@@ -189,11 +153,15 @@ export function buildLane({ house, palette, shading, shade, keep, instances, pla
       street.visible = rise > 0;
       // The sheet of paper lies on calm, plain ground.
       streetMaterial.opacity = 1 - back;
-      for (const one of seen) one.group.visible = rise > 0 && Math.abs(x - one.x) < inSight;
       // The windows in the roof look towards the camera, from either side.
-      if (shopGroup.visible) shopGround.update(doorAngle, ground.opacity, ground.light);
       factoryGroup.scale.x = side;
-      if (factoryGroup.visible) factoryGround.update(doorAngle, ground.opacity, ground.light);
+      for (const { stop, group, ground: own } of seen) {
+        group.visible = rise > 0 && Math.abs(x - places[stop]) < inSight;
+        if (!group.visible) continue;
+        // Only the shop's tree changes sides without its building.
+        const near = trees.filter((tree) => tree.stop === stop).map((tree) => ({ ...tree, x: tree.x * (stop === "shop" ? side : 1) }));
+        own.update(doorAngle, ground.opacity, ground.light, near);
+      }
 
       const { slope } = awningAt;
       const out = mix(0.1, awningAt.out, move.shop);
